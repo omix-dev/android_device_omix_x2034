@@ -34,6 +34,11 @@ BOARD_TAGS_OFFSET := 0x07c00000
 BOARD_DTB_OFFSET := 0x07c00000
 BOARD_BOOT_HEADER_VERSION := 4
 BOARD_INIT_BOOT_HEADER_VERSION := 4
+# BOARD_BOOT_HEADER_VERSION alone does not make mkbootimg emit a v4 header.
+# Without these two lines boot.img/init_boot.img are silently built as the
+# legacy v0 format, which the MT6835 bootloader rejects.
+BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION)
+BOARD_MKBOOTIMG_INIT_ARGS += --header_version $(BOARD_INIT_BOOT_HEADER_VERSION)
 BOARD_KERNEL_IMAGE_NAME := Image.lz4
 TARGET_PREBUILT_KERNEL := $(DEVICE_PATH)/prebuilt/kernel
 BOARD_USES_GENERIC_KERNEL_IMAGE := true
@@ -41,11 +46,17 @@ BOARD_PREBUILT_DTBOIMAGE := $(DEVICE_PATH)/prebuilt/dtbo.img
 BOARD_PREBUILT_VENDOR_BOOTIMAGE := $(DEVICE_PATH)/prebuilt/vendor_boot.img
 BOARD_INCLUDE_DTB_IN_BOOTIMG :=
 
+# Vendor is built from the blob tree in vendor/omix/X2034. The stock file
+# contexts are added as device policy so the generated image keeps MTK's
+# labels, while a post-install step restores the stock vendor sepolicy and
+# precompiled policy into the finished vendor image.
+BOARD_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy
+
 # Recovery (this device has no recovery partition)
 TARGET_NO_RECOVERY := true
 BOARD_USES_RECOVERY_AS_BOOT :=
 
-# Partitions (stock sizes, sector-exact)
+# Partitions (stock sizes, sector-exact where a prebuilt image is used)
 BOARD_BOOTIMAGE_PARTITION_SIZE := 67108864
 BOARD_INIT_BOOT_IMAGE_PARTITION_SIZE := 8388608
 BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE := 67108864
@@ -60,9 +71,12 @@ BOARD_MAIN_SIZE := 9661579264
 BOARD_MAIN_PARTITION_LIST := system system_ext product vendor vendor_dlkm odm_dlkm system_dlkm
 BOARD_USES_METADATA_PARTITION := true
 
-BOARD_SYSTEMIMAGE_PARTITION_SIZE := 2733260800
-BOARD_PRODUCTIMAGE_PARTITION_SIZE := 1748324352
-BOARD_SYSTEM_EXTIMAGE_PARTITION_SIZE := 660684800
+# system/product/system_ext are built here; keep enough headroom for AVB
+# hashtree/FEC so the image does not overflow when the source changes.
+BOARD_SYSTEMIMAGE_PARTITION_SIZE := 3221225472
+BOARD_PRODUCTIMAGE_PARTITION_SIZE := 2147483648
+BOARD_SYSTEM_EXTIMAGE_PARTITION_SIZE := 805306368
+# The vendor images are rebuilt from vendor/omix/X2034.
 BOARD_VENDORIMAGE_PARTITION_SIZE := 805306368
 BOARD_VENDOR_DLKMIMAGE_PARTITION_SIZE := 16777216
 BOARD_ODM_DLKMIMAGE_PARTITION_SIZE := 1048576
