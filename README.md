@@ -79,10 +79,23 @@ The regular `run_build.sh` in the source root calls this automatically.
 ## Build
 
 ```bash
+./run_build.sh          # builds the GKI kernel, then the ROM, then vendor policy + super
+```
+
+`run_build.sh` runs, in order: `build-kernel.sh`, `mka bacon`,
+`patch-vendor-policy.sh`, and a final `m superimage`.  The last step is
+required: `super.img` must be written after the policy-patched `vendor.img`,
+otherwise it ships the old vendor partition.
+
+Manual equivalent:
+
+```bash
+device/omix/X2034/build-kernel.sh
 . build/envsetup.sh
 lunch lineage_X2034-bp4a-userdebug
 mka bacon -j4
 source device/omix/X2034/patch-vendor-policy.sh
+m superimage -j4
 ```
 
 `patch-vendor-policy.sh` rebuilds the images affected by the vendor policy;

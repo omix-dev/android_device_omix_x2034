@@ -36,6 +36,12 @@ if [[ "${CLEAN:-0}" == "1" ]]; then
 fi
 
 cd "$KROOT"
+# build.sh generates test_mappings.zip with soong_zip, which lives in the
+# Android host tools directory (not part of the kernel prebuilts).
+export PATH="$ROOT/out/host/linux-x86/bin:$PATH"
+# _setup_env.sh replaces PATH with a minimal HOST_TOOLS dir, so soong_zip has
+# to be listed here to survive into the build.
+export ADDITIONAL_HOST_TOOLS="soong_zip"
 echo "==> building GKI kernel (5.15.167-android13, KMI gen 8)"
 build/build.sh -j"${JOBS:-8}" "$@"
 

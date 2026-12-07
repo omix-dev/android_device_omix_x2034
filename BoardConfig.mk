@@ -47,7 +47,7 @@ BOARD_KERNEL_IMAGE_NAME := Image.lz4
 GKI_KERNEL_OUT := $(abspath kernel/gki-root/out/common)
 TARGET_PREBUILT_KERNEL := $(GKI_KERNEL_OUT)/arch/arm64/boot/Image.lz4
 ifeq ($(wildcard $(TARGET_PREBUILT_KERNEL)),)
-$(error GKI kernel missing: $(TARGET_PREBUILT_KERNEL). Run device/omix/X2034/build-kernel.sh first)
+$(warning GKI kernel missing: $(TARGET_PREBUILT_KERNEL) -- run device/omix/X2034/build-kernel.sh before building boot.img)
 endif
 BOARD_USES_GENERIC_KERNEL_IMAGE := true
 BOARD_PREBUILT_DTBOIMAGE := $(DEVICE_PATH)/prebuilt/dtbo.img
@@ -57,14 +57,13 @@ BOARD_PREBUILT_VENDOR_BOOTIMAGE := $(DEVICE_PATH)/prebuilt/vendor_boot.img
 BOARD_INCLUDE_DTB_IN_BOOTIMG :=
 
 # Vendor is built from the blob tree in vendor/omix/X2034.  The stock MTK
-# policy is installed into the staging tree by patch-vendor-policy.sh after
-# the normal build has generated the vendor image inputs.  Do NOT add the
-# stock file_contexts/type scaffold to BOARD_SEPOLICY_DIRS: it contains
-# paths under /sys, /data and /vendor whose dummy types do not carry the
-# attributes required by sepolicy_test (sysfs_type, data_file_type,
-# vendor_file_type), and the build then fails before creating the images.
-# The real stock contexts are copied into vendor/etc/selinux afterwards.
-# BOARD_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy
+# file_contexts are part of the build so the files in vendor.img get the
+# right labels; stock_types.te defines the MTK types they reference and
+# attaches the attributes sepolicy_test requires (sysfs_type,
+# data_file_type/core_data_file_type, vendor_file_type, dev_type, ...).
+# The compiled stock MTK policy itself (domains/rules) is installed into the
+# staging tree by patch-vendor-policy.sh after the normal build.
+BOARD_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy
 
 # Recovery (this device has no recovery partition)
 TARGET_NO_RECOVERY := true

@@ -52,6 +52,15 @@ done
 # to it.
 echo "33.0" > "$DEST/plat_sepolicy_vers.txt"
 
+# The build-time file_contexts only contains /vendor entries.  Compile the
+# full stock contexts so init also gets the stock labels for the kernel
+# filesystems (/sys, /dev, /proc, /data) at runtime.
+SEFC="$ROOT/out/host/linux-x86/bin/sefcontext_compile"
+if [[ -x "$SEFC" ]]; then
+    echo "==> compiling stock vendor_file_contexts.bin"
+    "$SEFC" -o "$DEST/vendor_file_contexts.bin" "$DEST/vendor_file_contexts"
+fi
+
 # Force a rebuild of the images that embed the vendor policy.
 rm -f "$OUT/vendor.img" "$OUT/vbmeta_vendor.img" "$OUT/vbmeta.img" "$OUT/super.img"
 

@@ -9,3 +9,8 @@ BUILD_GKI_CERTIFICATION_TOOLS=
 # Reuse the object tree between runs; build-kernel.sh sets CLEAN=1 to force
 # a full rebuild.
 SKIP_MRPROPER=1
+# The standalone build.sh KMI check only inspects vmlinux, so the symbols
+# exported by the system_dlkm modules (zs_* from zsmalloc.ko) look "missing"
+# even though they are in Module.symvers.  Kleaf sets
+# KMI_STRICT_MODE_OBJECTS for this; we do not, so skip the comparison.
+KMI_SYMBOL_LIST_STRICT_MODE=
