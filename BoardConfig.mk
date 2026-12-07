@@ -24,7 +24,7 @@ TARGET_NO_BOOTLOADER := true
 TARGET_BOARD_PLATFORM := mt6835
 TARGET_BOARD_PLATFORM_GPU := mali-g57
 
-# Kernel (GKI2, prebuilt from stock boot.img)
+# Kernel (GKI2, built from AOSP android13-5.15-2024-11_r4)
 BOARD_KERNEL_CMDLINE :=
 BOARD_VENDOR_KERNEL_CMDLINE := bootopt=64S3,32N2,64N2
 BOARD_KERNEL_BASE := 0x40000000
@@ -43,13 +43,16 @@ BOARD_KERNEL_IMAGE_NAME := Image.lz4
 TARGET_PREBUILT_KERNEL := $(DEVICE_PATH)/prebuilt/kernel
 BOARD_USES_GENERIC_KERNEL_IMAGE := true
 BOARD_PREBUILT_DTBOIMAGE := $(DEVICE_PATH)/prebuilt/dtbo.img
+# vendor_boot carries the MTK vendor ramdisk/modules and the device DTB.
+# It is required by the stock vendor stack and is not rebuilt here.
 BOARD_PREBUILT_VENDOR_BOOTIMAGE := $(DEVICE_PATH)/prebuilt/vendor_boot.img
 BOARD_INCLUDE_DTB_IN_BOOTIMG :=
 
-# Vendor is built from the blob tree in vendor/omix/X2034. The stock file
+# Vendor is built from the blob tree in vendor/omix/X2034.  The stock file
 # contexts are added as device policy so the generated image keeps MTK's
-# labels, while a post-install step restores the stock vendor sepolicy and
-# precompiled policy into the finished vendor image.
+# labels.  The stock compiled policy is installed into the staging tree by
+# patch-vendor-policy.sh after the normal build has generated the vendor
+# image inputs.
 BOARD_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy
 
 # Recovery (this device has no recovery partition)

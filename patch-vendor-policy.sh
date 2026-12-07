@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+#
+# Restore the stock MediaTek vendor SELinux policy in the built vendor image.
+#
+# The vendor partition is rebuilt from the blob tree in vendor/omix/X2034,
+# but the platform sepolicy build only knows the AOSP vendor domains.  The
+# stock MTK policy cannot be used as BOARD_SEPOLICY_DIRS source because only
+# precompiled CIL is available, so it is installed here over the generated
+# policy after the normal build has populated the vendor staging directory.
+#
+# The patched vendor_sepolicy.cil contains a small prelude that defines the
+# MTK platform types/attributes that AOSP's API 33 compatibility policy does
+# not know about.  precompiled_sepolicy was compiled against the platform's
+# current policy plus the API 33 mapping, and the platform hash files are
+# left in place so init can load it directly.
+#
+# Usage (after `mka bacon` or any target that produced vendor.img):
+#   source device/omix/X2034/patch-vendor-policy.sh
+# or simply run it; it sets up the build environment itself.
+set -eo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+OUT="${OUT:-$ROOT/out/target/product/X2034}"
+SRC="$ROOT/device/omix/X2034/prebuilt/vendor_selinux"
+DEST="$OUT/vendor/etc/selinux"
+
+if [[ ! -d "$DEST" ]]; then
+    echo "error: $DEST does not exist; build the vendor image first" >&2
+    exit 1
+fi
+
+echo "==> installing stock MTK vendor SELinux policy"
+for f in \
+    vendor_sepolicy.cil \
+    vendor_file_contexts \
+    vendor_property_contexts \
+    vendor_service_contexts \
+    vendor_hwservice_contexts \
+    vendor_seapp_contexts \
+    vendor_mac_permissions.xml \
+    vndservice_contexts \
+    selinux_denial_metadata \
+    plat_pub_versioned.cil \
+    plat_sepolicy_vers.txt \
+    precompiled_sepolicy
+do
+    cp -f "$SRC/$f" "$DEST/$f"
+done
+
+# The precompiled policy was compiled for the API 33 vendor.  The generated
+# Android 16 vendor policy has no MTK domains, so do not let init fall back
+# to it.
+echo "33.0" > "$DEST/plat_sepolicy_vers.txt"
+
+# Force a rebuild of the images that embed the vendor policy.
+rm -f "$OUT/vendor.img" "$OUT/vbmeta_vendor.img" "$OUT/vbmeta.img" "$OUT/super.img"
+
+echo "==> rebuilding vendor / vbmeta / super images"
+cd "$ROOT"
+source build/envsetup.sh >/dev/null 2>&1
+lunch lineage_X2034-bp4a-userdebug >/dev/null
+m vendorimage vbmetavendorimage vbmetaimage -j4
+m superimage -j4
+
+echo "==> done: $OUT/vendor.img"
