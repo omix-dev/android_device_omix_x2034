@@ -40,7 +40,15 @@ BOARD_INIT_BOOT_HEADER_VERSION := 4
 BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION)
 BOARD_MKBOOTIMG_INIT_ARGS += --header_version $(BOARD_INIT_BOOT_HEADER_VERSION)
 BOARD_KERNEL_IMAGE_NAME := Image.lz4
-TARGET_PREBUILT_KERNEL := $(DEVICE_PATH)/prebuilt/kernel
+# The kernel is NOT a checked-in blob.  device/omix/X2034/build-kernel.sh
+# builds the GKI 2.0 kernel from kernel/gki-5.15 (android13-5.15-2024-11_r4)
+# into kernel/gki-root/out/common and run_build.sh calls it before the ROM
+# build.  boot.img consumes that artifact directly.
+GKI_KERNEL_OUT := $(abspath kernel/gki-root/out/common)
+TARGET_PREBUILT_KERNEL := $(GKI_KERNEL_OUT)/arch/arm64/boot/Image.lz4
+ifeq ($(wildcard $(TARGET_PREBUILT_KERNEL)),)
+$(error GKI kernel missing: $(TARGET_PREBUILT_KERNEL). Run device/omix/X2034/build-kernel.sh first)
+endif
 BOARD_USES_GENERIC_KERNEL_IMAGE := true
 BOARD_PREBUILT_DTBOIMAGE := $(DEVICE_PATH)/prebuilt/dtbo.img
 # vendor_boot carries the MTK vendor ramdisk/modules and the device DTB.
@@ -48,12 +56,15 @@ BOARD_PREBUILT_DTBOIMAGE := $(DEVICE_PATH)/prebuilt/dtbo.img
 BOARD_PREBUILT_VENDOR_BOOTIMAGE := $(DEVICE_PATH)/prebuilt/vendor_boot.img
 BOARD_INCLUDE_DTB_IN_BOOTIMG :=
 
-# Vendor is built from the blob tree in vendor/omix/X2034.  The stock file
-# contexts are added as device policy so the generated image keeps MTK's
-# labels.  The stock compiled policy is installed into the staging tree by
-# patch-vendor-policy.sh after the normal build has generated the vendor
-# image inputs.
-BOARD_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy
+# Vendor is built from the blob tree in vendor/omix/X2034.  The stock MTK
+# policy is installed into the staging tree by patch-vendor-policy.sh after
+# the normal build has generated the vendor image inputs.  Do NOT add the
+# stock file_contexts/type scaffold to BOARD_SEPOLICY_DIRS: it contains
+# paths under /sys, /data and /vendor whose dummy types do not carry the
+# attributes required by sepolicy_test (sysfs_type, data_file_type,
+# vendor_file_type), and the build then fails before creating the images.
+# The real stock contexts are copied into vendor/etc/selinux afterwards.
+# BOARD_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy
 
 # Recovery (this device has no recovery partition)
 TARGET_NO_RECOVERY := true

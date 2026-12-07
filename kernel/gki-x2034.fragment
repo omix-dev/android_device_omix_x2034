@@ -1,0 +1,11 @@
+# X2034 GKI build fragment (sourced at the end of
+# common/build.config.gki.aarch64).
+#
+# We only consume Image.lz4 (boot.img is created by the Android build with
+# mkbootimg and the device's own init_boot/vendor_boot layout), so skip the
+# GKI boot.img/signing artifacts and the Bazel-based certification tools.
+BUILD_GKI_ARTIFACTS=
+BUILD_GKI_CERTIFICATION_TOOLS=
+# Reuse the object tree between runs; build-kernel.sh sets CLEAN=1 to force
+# a full rebuild.
+SKIP_MRPROPER=1
