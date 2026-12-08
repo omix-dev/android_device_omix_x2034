@@ -25,19 +25,29 @@ TARGET_BOARD_PLATFORM := mt6835
 TARGET_BOARD_PLATFORM_GPU := mali-g57
 
 # Kernel (GKI2, built from AOSP android13-5.15-2024-11_r4)
-BOARD_KERNEL_CMDLINE :=
+# INTERNAL_KERNEL_CMDLINE (used for vendor_boot's --vendor_cmdline) is derived
+# from BOARD_KERNEL_CMDLINE, so the stock MTK bootopt string must live here.
+BOARD_KERNEL_CMDLINE := bootopt=64S3,32N2,64N2
 BOARD_VENDOR_KERNEL_CMDLINE := bootopt=64S3,32N2,64N2
 BOARD_KERNEL_BASE := 0x40000000
 BOARD_KERNEL_PAGESIZE := 4096
 BOARD_RAMDISK_OFFSET := 0x26f00000
-BOARD_TAGS_OFFSET := 0x07c00000
-BOARD_DTB_OFFSET := 0x07c00000
+BOARD_TAGS_OFFSET := 0x07c80000
+BOARD_DTB_OFFSET := 0x07c80000
 BOARD_BOOT_HEADER_VERSION := 4
 BOARD_INIT_BOOT_HEADER_VERSION := 4
 # BOARD_BOOT_HEADER_VERSION alone does not make mkbootimg emit a v4 header.
 # Without these two lines boot.img/init_boot.img are silently built as the
 # legacy v0 format, which the MT6835 bootloader rejects.
-BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION) --cmdline "androidboot.selinux=permissive"
+# The vendor_boot load addresses are not derived automatically from
+# BOARD_*_OFFSET in this AOSP revision, so pass them explicitly.  Stock:
+# kernel 0x40000000, ramdisk 0x66f00000, tags/dtb 0x47c80000.
+BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION)
+BOARD_MKBOOTIMG_ARGS += --kernel_offset 0x00000000 \
+    --ramdisk_offset $(BOARD_RAMDISK_OFFSET) \
+    --tags_offset $(BOARD_TAGS_OFFSET) \
+    --dtb_offset $(BOARD_DTB_OFFSET)
+BOARD_MKBOOTIMG_ARGS += --cmdline "androidboot.selinux=permissive"
 BOARD_MKBOOTIMG_INIT_ARGS += --header_version $(BOARD_INIT_BOOT_HEADER_VERSION)
 BOARD_KERNEL_IMAGE_NAME := Image.lz4
 # The kernel is NOT a checked-in blob.  device/omix/X2034/build-kernel.sh
@@ -51,10 +61,16 @@ $(warning GKI kernel missing: $(TARGET_PREBUILT_KERNEL) -- run device/omix/X2034
 endif
 BOARD_USES_GENERIC_KERNEL_IMAGE := true
 BOARD_PREBUILT_DTBOIMAGE := $(DEVICE_PATH)/prebuilt/dtbo.img
-# vendor_boot carries the MTK vendor ramdisk/modules and the device DTB.
-# It is required by the stock vendor stack and is not rebuilt here.
-BOARD_PREBUILT_VENDOR_BOOTIMAGE := $(DEVICE_PATH)/prebuilt/vendor_boot.img
-BOARD_INCLUDE_DTB_IN_BOOTIMG :=
+# vendor_boot is built from source.  The MTK vendor ramdisk payload (kernel
+# modules, first-stage fstab/fsck tools and MTK recovery helpers) is staged in
+# device/omix/X2034/vendor_ramdisk and installed by device.mk, while the device
+# DTB is taken from the stock vendor_boot.  Recovery resources are merged into
+# the same vendor ramdisk (there is no recovery partition).
+BOARD_INCLUDE_DTB_IN_BOOTIMG := true
+BOARD_PREBUILT_DTBIMAGE_DIR := $(DEVICE_PATH)/prebuilt/dtb
+BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT := true
+# Stock ramdisks (init_boot + vendor_boot) use legacy LZ4; match that.
+BOARD_RAMDISK_USE_LZ4 := true
 
 # Vendor is built from the blob tree in vendor/omix/X2034.  The stock MTK
 # file_contexts are part of the build so the files in vendor.img get the
@@ -65,9 +81,25 @@ BOARD_INCLUDE_DTB_IN_BOOTIMG :=
 # staging tree by patch-vendor-policy.sh after the normal build.
 BOARD_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy
 
-# Recovery (this device has no recovery partition)
-TARGET_NO_RECOVERY := true
+# Recovery: this device has no recovery partition.  Recovery resources are
+# built into vendor_boot via BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT, so
+# TARGET_NO_RECOVERY must NOT be set (it would disable the recovery build).
 BOARD_USES_RECOVERY_AS_BOOT :=
+TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/recovery.fstab
+
+# The stock vendor ramdisk base already ships the MTK property/context files
+# and the recovery sepolicy.  Drop the recovery-root copies of the same paths
+# before merging, otherwise the final cpio contains duplicate entries (which
+# unpack differently between cpio implementations and can silently replace the
+# property file used by normal boot).
+RECOVERY_DUPLICATE_FILES := \
+    prop.default sepolicy init.recovery.mt6835.rc \
+    plat_file_contexts plat_property_contexts plat_service_contexts \
+    product_file_contexts product_property_contexts product_service_contexts \
+    system_ext_file_contexts system_ext_property_contexts system_ext_service_contexts \
+    vendor_file_contexts vendor_property_contexts vendor_service_contexts \
+    odm_file_contexts odm_property_contexts
+BOARD_RECOVERY_IMAGE_PREPARE := @$(foreach f,$(RECOVERY_DUPLICATE_FILES),rm -f $(TARGET_RECOVERY_ROOT_OUT)/$(f);)
 
 # Partitions (stock sizes, sector-exact where a prebuilt image is used)
 BOARD_BOOTIMAGE_PARTITION_SIZE := 67108864

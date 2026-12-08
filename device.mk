@@ -20,9 +20,17 @@ PRODUCT_SOONG_NAMESPACES += vendor/omix/X2034
 # The stock firmware uses dynamic partitions and a 9 GiB super partition.
 PRODUCT_USE_DYNAMIC_PARTITIONS := true
 
-# The stock vendor_boot.img (DTB + vendor ramdisk/modules) is shipped prebuilt.
-PRODUCT_BUILD_VENDOR_BOOT_IMAGE := false
+# vendor_boot is built from source.  Recovery resources are merged into its
+# vendor ramdisk (BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT), so no separate
+# recovery partition/image is produced.
+PRODUCT_BUILD_VENDOR_BOOT_IMAGE := true
 PRODUCT_BUILD_DEBUG_VENDOR_BOOT_IMAGE := false
+
+# MTK vendor ramdisk payload: kernel modules, first-stage fstab/fsck tools and
+# the stock recovery helpers that the firmware expects.  Staged from the stock
+# vendor_boot so the resulting image is byte-compatible with the vendor stack.
+PRODUCT_COPY_FILES += \
+    $(call find-copy-subdir-files,*,device/omix/X2034/vendor_ramdisk,$(TARGET_COPY_OUT_VENDOR_RAMDISK))
 
 # No recovery partition; force A/B OTA package generation for bacon.
 PRODUCT_BUILD_GENERIC_OTA_PACKAGE := true
