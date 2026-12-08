@@ -29,6 +29,17 @@ if [[ ! -d "$DEST" ]]; then
     exit 1
 fi
 
+# The generated Soong modules only cover a subset of proprietary-files.txt and
+# flatten subdirectories / drop symlinks.  Copy the complete blob tree into the
+# staging directory so the rebuilt vendor image matches the stock layout (all
+# HAL binaries, libs, symlinks such as bin/hw/mt6835/*).  The image build packs
+# the whole staging dir because BUILD_BROKEN_INCORRECT_PARTITION_IMAGES is set.
+echo "==> copying full vendor blob tree into staging"
+cp -a -f -T "$ROOT/vendor/omix/X2034/proprietary/vendor" "$OUT/vendor"
+rm -rf "$OUT/vendor/lib/modules" "$OUT/vendor/etc/mdota"
+ln -sf /vendor_dlkm/lib/modules "$OUT/vendor/lib/modules"
+ln -sf /mnt/vendor/mdota "$OUT/vendor/etc/mdota"
+
 echo "==> installing stock MTK vendor SELinux policy"
 for f in \
     vendor_sepolicy.cil \

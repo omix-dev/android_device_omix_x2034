@@ -37,7 +37,7 @@ BOARD_INIT_BOOT_HEADER_VERSION := 4
 # BOARD_BOOT_HEADER_VERSION alone does not make mkbootimg emit a v4 header.
 # Without these two lines boot.img/init_boot.img are silently built as the
 # legacy v0 format, which the MT6835 bootloader rejects.
-BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION)
+BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION) --cmdline "androidboot.selinux=permissive"
 BOARD_MKBOOTIMG_INIT_ARGS += --header_version $(BOARD_INIT_BOOT_HEADER_VERSION)
 BOARD_KERNEL_IMAGE_NAME := Image.lz4
 # The kernel is NOT a checked-in blob.  device/omix/X2034/build-kernel.sh
@@ -90,7 +90,7 @@ BOARD_SYSTEMIMAGE_PARTITION_SIZE := 3221225472
 BOARD_PRODUCTIMAGE_PARTITION_SIZE := 2147483648
 BOARD_SYSTEM_EXTIMAGE_PARTITION_SIZE := 805306368
 # The vendor images are rebuilt from vendor/omix/X2034.
-BOARD_VENDORIMAGE_PARTITION_SIZE := 805306368
+BOARD_VENDORIMAGE_PARTITION_SIZE := 1610612736
 BOARD_VENDOR_DLKMIMAGE_PARTITION_SIZE := 16777216
 BOARD_ODM_DLKMIMAGE_PARTITION_SIZE := 1048576
 BOARD_SYSTEM_DLKMIMAGE_PARTITION_SIZE := 1048576
@@ -98,10 +98,12 @@ BOARD_USES_VENDOR_DLKMIMAGE := true
 BOARD_USES_ODM_DLKMIMAGE := true
 BOARD_USES_SYSTEM_DLKMIMAGE := true
 
-# Filesystems (vendor side is erofs in stock; ext4 does not fit)
-BOARD_SYSTEMIMAGE_FILE_SYSTEM_TYPE := ext4
-BOARD_PRODUCTIMAGE_FILE_SYSTEM_TYPE := ext4
-BOARD_SYSTEM_EXTIMAGE_FILE_SYSTEM_TYPE := ext4
+# Filesystems: stock (and the GSI that boots on this device) uses erofs on all
+# read-only dynamic partitions.  The vendor fstab lists erofs first and the
+# bootloader/first-stage init expect erofs here, so match the stock layout.
+BOARD_SYSTEMIMAGE_FILE_SYSTEM_TYPE := erofs
+BOARD_PRODUCTIMAGE_FILE_SYSTEM_TYPE := erofs
+BOARD_SYSTEM_EXTIMAGE_FILE_SYSTEM_TYPE := erofs
 BOARD_VENDORIMAGE_FILE_SYSTEM_TYPE := erofs
 BOARD_VENDOR_DLKMIMAGE_FILE_SYSTEM_TYPE := erofs
 BOARD_ODM_DLKMIMAGE_FILE_SYSTEM_TYPE := erofs
@@ -135,7 +137,15 @@ AB_OTA_PARTITIONS += \
     system_dlkm
 
 # AVB (stock uses SHA256_RSA2048; replace test keys for production)
+# Pack the complete vendor staging directory (the blob tree is copied there
+# by patch-vendor-policy.sh); the generated file list only covers Soong modules.
+BUILD_BROKEN_INCORRECT_PARTITION_IMAGES := true
+
 BOARD_AVB_ENABLE := true
+# Custom ROM on an unlocked bootloader: no device-key AVB signing, so disable
+# dm-verity (the bootloader ignores verification when unlocked).  Without this
+# init refuses to mount the dynamic partitions and the device hangs at the logo.
+BOARD_AVB_MAKE_VBMETA_IMAGE_ARGS += --set_hashtree_disabled_flag
 BOARD_AVB_ALGORITHM := SHA256_RSA2048
 BOARD_AVB_KEY_PATH := external/avb/test/data/testkey_rsa2048.pem
 BOARD_AVB_ROLLBACK_INDEX := 3
