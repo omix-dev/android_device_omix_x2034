@@ -5,24 +5,34 @@
 #   ./flash.sh [a|b]
 #
 # The phone must already be in fastboot mode and the bootloader unlocked.
-# super.img is shared between both slots; this script writes only the
-# selected slot's boot chain and then marks that slot active.
+# super.img only contains slot _a (slot _b extents are empty), so slot b is
+# rejected unless you have changed the super layout.
+#
+# Env:
+#   OUT=<dir>   build output directory (default out/target/product/X2034)
+#   WIPE=1      erase userdata + metadata before rebooting (recommended when
+#               coming from stock or from a different ROM)
+#   REBOOT=0    do not reboot at the end
 set -euo pipefail
 
 SLOT="${1:-a}"
 case "$SLOT" in
-  a|b) ;;
+  a) ;;
+  b) echo "error: super.img only contains slot _a; refusing to flash slot b" >&2; exit 2 ;;
   *) echo "usage: $0 [a|b]" >&2; exit 2 ;;
 esac
 
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 OUT="${OUT:-$ROOT/out/target/product/X2034}"
 
+# vbmeta_system/vbmeta_vendor must always be flashed together with the images
+# they describe: a stale chained vbmeta makes the bootloader reject the slot
+# (stock vbmeta is signed with the OEM key, ours with the AOSP test key).
 IMAGES=(boot init_boot vendor_boot dtbo vbmeta vbmeta_system vbmeta_vendor)
 for img in "${IMAGES[@]}" super; do
   if [[ ! -f "$OUT/$img.img" ]]; then
     echo "missing $OUT/$img.img" >&2
-    echo "build with: mka bacon -j4 && m superimage -j4" >&2
+    echo "build with: ./run_build.sh   (or: mka bacon -j4 && m superimage -j4)" >&2
     exit 1
   fi
 done
@@ -31,7 +41,7 @@ echo "Flashing LineageOS to slot $SLOT from $OUT"
 fastboot set_active "$SLOT"
 
 for img in "${IMAGES[@]}"; do
-  echo "==> $img"
+  echo "==> ${img}_${SLOT}"
   fastboot flash "${img}_${SLOT}" "$OUT/$img.img"
 done
 
@@ -42,9 +52,13 @@ fastboot set_active "$SLOT"
 
 if [[ "${WIPE:-0}" == "1" ]]; then
   echo "==> wiping userdata/metadata (WIPE=1)"
-  fastboot -w
+  # 'fastboot -w' shells out to a host make_f2fs that only supports Android
+  # sparse files, so erase the two partitions directly instead.
+  fastboot erase userdata || true
+  fastboot erase metadata || true
 fi
 
 if [[ "${REBOOT:-1}" == "1" ]]; then
+  echo "==> rebooting"
   fastboot reboot
 fi

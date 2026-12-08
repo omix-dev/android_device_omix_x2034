@@ -146,6 +146,11 @@ BOARD_AVB_ENABLE := true
 # dm-verity (the bootloader ignores verification when unlocked).  Without this
 # init refuses to mount the dynamic partitions and the device hangs at the logo.
 BOARD_AVB_MAKE_VBMETA_IMAGE_ARGS += --set_hashtree_disabled_flag
+# Set the same flag on the chained vbmeta images too.  libavb only needs it on
+# the top-level image, but the MTK bootloader inspects each vbmeta it loads, so
+# keep the whole chain consistent.
+BOARD_AVB_MAKE_VBMETA_SYSTEM_IMAGE_ARGS += --set_hashtree_disabled_flag
+BOARD_AVB_MAKE_VBMETA_VENDOR_IMAGE_ARGS += --set_hashtree_disabled_flag
 BOARD_AVB_ALGORITHM := SHA256_RSA2048
 BOARD_AVB_KEY_PATH := external/avb/test/data/testkey_rsa2048.pem
 BOARD_AVB_ROLLBACK_INDEX := 3

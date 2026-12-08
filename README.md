@@ -117,15 +117,48 @@ fastboot flash vbmeta_a        $OUT/vbmeta.img
 fastboot flash vbmeta_system_a $OUT/vbmeta_system.img
 fastboot flash vbmeta_vendor_a $OUT/vbmeta_vendor.img
 fastboot flash super           $OUT/super.img
+fastboot erase userdata
+fastboot erase metadata
 fastboot reboot
 ```
 
-Or use `device/omix/X2034/flash.sh a`.
+Or use `WIPE=1 device/omix/X2034/flash.sh a`.
 
-A data wipe is strongly recommended when moving between stock and Lineage:
-`fastboot -w` before rebooting (or `fastboot erase userdata metadata`).
+**Always flash the whole vbmeta chain together.**  `vbmeta_system.img` and
+`vbmeta_vendor.img` describe the digests of the images in `super.img`.  The
+stock images are signed with the OEM key and ours with the AOSP test key, so
+leaving a stale chained vbmeta on the device makes the bootloader reject the
+slot.  Flashing a new `super.img` without re-flashing `vbmeta_system` /
+`vbmeta_vendor` is a common cause of a hang at the boot logo.
+
+A data wipe is strongly recommended when moving between stock and Lineage.
+Do **not** use `fastboot -w`: it calls the host `make_f2fs`, which rejects
+non-Android sparse mode.  Use `fastboot erase userdata` and
+`fastboot erase metadata` (what `WIPE=1 flash.sh` does).
+
 The `super.img` contains only slot `_a`; slot `_b` stays empty.  Keep the
 stock package available so the stock `super` and boot chain can be restored.
+
+### Getting logs when it does not boot
+
+The stock package ships `vendor_boot-debug.img` (a vendor ramdisk with
+`adbd` + `force_debuggable`).  To get early `adb`/logcat from a failing
+boot, flash our `boot.img` (the kernel) together with the **stock**
+`vendor_boot-debug.img`:
+
+```bash
+fastboot flash boot_a        $OUT/boot.img
+fastboot --disable-verity --disable-verification flash vbmeta_a $OUT/vbmeta.img
+fastboot flash vendor_boot_a "/path/to/V.X2034.../vendor_boot-debug.img"
+fastboot reboot
+```
+
+`--disable-verity --disable-verification` rewrites the vbmeta flags on the
+device so the bootloader accepts the mismatching debug vendor_boot image;
+re-flash the normal images (without those flags) afterwards.
+
+Then `adb devices` / `adb logcat` / `adb shell dmesg` should work during
+first-stage boot.
 
 ## Notes
 
