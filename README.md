@@ -176,8 +176,6 @@ fastboot erase metadata
 fastboot reboot
 ```
 
-Or use `WIPE=1 device/omix/X2034/flash.sh a`.
-
 ### Booting Lineage recovery
 
 Recovery is merged into `vendor_boot.img` (no recovery partition).  After
@@ -232,7 +230,7 @@ logo.
 A data wipe is strongly recommended when moving between stock and Lineage.
 Do **not** use `fastboot -w`: it calls the host `make_f2fs`, which rejects
 non-Android sparse mode.  Use `fastboot erase userdata` and
-`fastboot erase metadata` (what `WIPE=1 flash.sh` does).
+`fastboot erase metadata`.
 
 The `super.img` contains only slot `_a`; slot `_b` stays empty.  Keep the
 stock package available so the stock `super` and boot chain can be restored.

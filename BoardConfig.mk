@@ -138,7 +138,7 @@ BOARD_SUPER_PARTITION_GROUPS := main
 BOARD_MAIN_SIZE := 9661579264
 BOARD_MAIN_PARTITION_LIST := system system_ext product vendor vendor_dlkm odm_dlkm system_dlkm
 BOARD_USES_METADATA_PARTITION := true
-# flash.sh writes super.img directly, so mka bacon / droidcore must build it
+# super.img is flashed directly, so mka bacon / droidcore must build it
 # from the final partition images instead of leaving a stale super.img behind.
 BOARD_BUILD_SUPER_IMAGE_BY_DEFAULT := true
 

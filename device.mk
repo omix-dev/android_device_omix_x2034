@@ -14,9 +14,6 @@ PRODUCT_SYSTEM_PROPERTIES += \
 # Include the stock VNDK 33 snapshot for the Android 13 vendor
 PRODUCT_EXTRA_VNDK_VERSIONS := 33
 
-# Vendor APEX/namespace compatibility
-PRODUCT_SOONG_NAMESPACES += vendor/omix/X2034
-
 # The stock firmware uses dynamic partitions and a 9 GiB super partition.
 PRODUCT_USE_DYNAMIC_PARTITIONS := true
 

@@ -26,6 +26,16 @@ if [[ ! -x "$KROOT/build/build.sh" ]]; then
     exit 1
 fi
 
+# main-kernel-build-2023 does not ship abi/compare_to_symbol_list, but the
+# classic build.sh calls it in strict KMI mode.  Install the copy kept in the
+# device tree so the workspace stays reproducible after a repo sync.
+if [[ ! -x "$KROOT/build/abi/compare_to_symbol_list" ]]; then
+    cp "$DEVICE_DIR/kernel/build-legacy/compare_to_symbol_list" \
+       "$KROOT/build/abi/compare_to_symbol_list"
+    chmod +x "$KROOT/build/abi/compare_to_symbol_list"
+    echo "==> installed abi/compare_to_symbol_list (missing from main-kernel-build-2023)"
+fi
+
 export LC_ALL=C LANG=C LANGUAGE=C
 # Plain `build.sh` wants KERNEL_DIR relative; `common` is a symlink to
 # ../gki-5.15, so letting it resolve the path makes it absolute and breaks
