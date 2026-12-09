@@ -50,6 +50,10 @@ would reject the unmodified defconfig.  The script removes that one line from
 sync`) and therefore leaves the kernel tree dirty; this does not change any
 other config symbol.
 
+AOSP's `build.sh` also calls the Android host tool `soong_zip`.  On a clean
+tree, build it once with `m soong_zip` from the build environment before
+running `build-kernel.sh`; `run_build.sh` does this automatically.
+
 Lineage's `kernel.mk` cannot drive this build itself: GKI is built through
 AOSP's `build/build.sh`, which also does the KMI symbol-list trimming and
 ABI handling described by `common/build.config.gki.aarch64`; a plain

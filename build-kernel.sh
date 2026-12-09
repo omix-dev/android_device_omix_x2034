@@ -20,6 +20,12 @@ KROOT="$ROOT/kernel/gki-root"
 IMAGE="$KROOT/out/common/arch/arm64/boot/Image.lz4"
 FRAGMENT="$DEVICE_DIR/kernel/gki-x2034.fragment"
 
+if [[ ! -x "$KROOT/build/build.sh" ]]; then
+    echo "error: GKI workspace is not set up at $KROOT/build" >&2
+    echo "       see the one-time 'kernel workspace setup' section in the README" >&2
+    exit 1
+fi
+
 export LC_ALL=C LANG=C LANGUAGE=C
 # Plain `build.sh` wants KERNEL_DIR relative; `common` is a symlink to
 # ../gki-5.15, so letting it resolve the path makes it absolute and breaks
@@ -57,6 +63,11 @@ export PATH="$ROOT/out/host/linux-x86/bin:$PATH"
 # _setup_env.sh replaces PATH with a minimal HOST_TOOLS dir, so soong_zip has
 # to be listed here to survive into the build.
 export ADDITIONAL_HOST_TOOLS="soong_zip"
+if ! command -v soong_zip >/dev/null 2>&1; then
+    echo "error: soong_zip not found (AOSP build.sh needs it for test_mappings.zip)" >&2
+    echo "       run 'm soong_zip' once from the build environment first" >&2
+    exit 1
+fi
 echo "==> building GKI kernel (5.15.167-android13, KMI gen 8)"
 build/build.sh -j"${JOBS:-8}" "$@"
 
