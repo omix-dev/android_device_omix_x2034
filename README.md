@@ -41,6 +41,15 @@ consumes the image as `TARGET_PREBUILT_KERNEL` and fails immediately with
 a clear error if it does not exist.  `run_build.sh` builds the kernel
 before the ROM, so a normal build is still a single command.
 
+`build-kernel.sh` applies one toolchain workaround before building: this
+kernel's `gki_defconfig` enables `CONFIG_UAPI_HEADER_TEST`, but its
+`CC_CAN_LINK` dependency is false with the Android clang + NDK combination
+used for GKI, so the option is dropped from `.config` and `check_defconfig`
+would reject the unmodified defconfig.  The script removes that one line from
+`arch/arm64/configs/gki_defconfig` (idempotent, re-applied after a `repo
+sync`) and therefore leaves the kernel tree dirty; this does not change any
+other config symbol.
+
 Lineage's `kernel.mk` cannot drive this build itself: GKI is built through
 AOSP's `build/build.sh`, which also does the KMI symbol-list trimming and
 ABI handling described by `common/build.config.gki.aarch64`; a plain
@@ -100,16 +109,22 @@ the vendor staging directory and delete the now-stale `vendor.img`,
 rebuilds all of them (and the OTA) from the patched tree:
 
 ```bash
-source device/omix/X2034/patch-vendor-policy.sh
+device/omix/X2034/patch-vendor-policy.sh
 ```
 
-The regular `run_build.sh` in the source root calls this automatically.
+The regular `run_build.sh` (in the manifest repo, `.repo/local_manifests/`)
+calls this automatically.
 
 ## Build
 
 ```bash
 ./run_build.sh          # builds the GKI kernel, then the ROM, then vendor policy + final OTA
 ```
+
+`run_build.sh` lives in the manifest repo; symlink it to the tree root
+(`ln -sfn .repo/local_manifests/run_build.sh run_build.sh`) or invoke
+`.repo/local_manifests/run_build.sh` directly.  It locates the repo root by
+walking up to `.repo`, so either path works.
 
 `run_build.sh` runs, in order: `build-kernel.sh`, `mka bacon`,
 `patch-vendor-policy.sh`, and a final `mka bacon`.  The final pass is
@@ -123,7 +138,7 @@ device/omix/X2034/build-kernel.sh
 . build/envsetup.sh
 lunch lineage_X2034-bp4a-userdebug
 mka bacon -j4
-source device/omix/X2034/patch-vendor-policy.sh
+device/omix/X2034/patch-vendor-policy.sh
 mka bacon -j4
 ```
 
@@ -202,10 +217,13 @@ bus.  Both variants are compatible; the build re-signs whichever file is in
 
 **Always flash the whole vbmeta chain together.**  `vbmeta_system.img` and
 `vbmeta_vendor.img` describe the digests of the images in `super.img`.  The
-stock images are signed with the OEM key and ours with the AOSP test key, so
-leaving a stale chained vbmeta on the device makes the bootloader reject the
-slot.  Flashing a new `super.img` without re-flashing `vbmeta_system` /
-`vbmeta_vendor` is a common cause of a hang at the boot logo.
+stock top-level `vbmeta.img` happens to be signed with the AOSP test key, but
+its chained vbmeta images (and the stock boot image) are signed with different
+OEM keys and describe the stock partitions.  Our images are all signed with
+the AOSP test key, so leaving a stale chained vbmeta on the device makes the
+bootloader reject the slot.  Flashing a new `super.img` without re-flashing
+`vbmeta_system` / `vbmeta_vendor` is a common cause of a hang at the boot
+logo.
 
 A data wipe is strongly recommended when moving between stock and Lineage.
 Do **not** use `fastboot -w`: it calls the host `make_f2fs`, which rejects
@@ -237,6 +255,20 @@ first-stage boot.
 
 ## Notes
 
+- **Firmware skew.**  The vendor blob tree under `vendor/omix/X2034` was taken
+  from a newer stock build
+  (`ro.vendor.build.date=Mon Jun 23 18:17:44 CST 2025`,
+  `ro.vendor.build.version.incremental=1750673864`), while the vendor_boot
+  payload (`vendor_ramdisk/`, `prebuilt/dtb/mt6835.dtb`) and
+  `prebuilt/dtbo.img` come from the `V.X2034.20250522.A` package
+  (`ro.vendor.build.version.incremental=1747902297`).  Both are Android 13 /
+  `TP1A.220624.014` vendor images with an identical file list, but several
+  binaries/libs (RIL, camera), init scripts and the compiled SELinux policy
+  differ between the two builds.  The kernel/vendor modules were CRC-checked
+  against the kernel and `prebuilt/vendor_selinux` is compiled from the newer
+  (June) policy, so neither the module loading nor the SELinux labels are
+  affected; if you have the newer full package, refresh the vendor_boot
+  staging and `dtbo.img` from it.
 - **Do not flash the stock `boot.img`** from the stock package.  It is the
   GKI image and is not the kernel this tree uses.
 - **`vendor_boot.img` is built from source.**  Its vendor ramdisk payload is
@@ -245,9 +277,11 @@ first-stage boot.
   firmware is updated, refresh both from the new `vendor_boot.img`.
 - **Vendor is EROFS.**  The extracted vendor tree is larger than the stock
   partition as ext4; the build uses EROFS/LZ4.
-- **AVB uses AOSP test keys** (`external/avb/test/data/testkey_rsa2048.pem`).
-  The stock firmware is also signed with the AOSP test key, but the
-  bootloader must be unlocked to boot self-signed images.
+- **AVB uses AOSP test keys** (`external/avb/test/data/testkey_rsa2048.pem`)
+  for every image we build.  The stock top-level `vbmeta.img` also uses that
+  key, but its chained vbmeta/boot images use OEM keys, so the whole chain has
+  to be replaced together.  The bootloader must be unlocked to boot
+  self-signed images.
 - **Recovery lives in `vendor_boot`.**  There is no recovery partition:
   `BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT := true` merges Lineage
   recovery into the vendor ramdisk, exactly like the stock firmware.  Select

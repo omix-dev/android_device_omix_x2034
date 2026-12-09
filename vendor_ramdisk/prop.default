@@ -2046,4 +2046,4 @@ ro.build.version.release_or_codename=16
 ro.build.version.sdk=36
 ro.build.version.security_patch=2026-11-01
 ro.lineage.build.version=23.2
-ro.lineage.version=23.2-20261208-UNOFFICIAL-X2034
+ro.lineage.version=23.2-20261209-UNOFFICIAL-X2034

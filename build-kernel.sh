@@ -30,9 +30,24 @@ export OUT_DIR=out
 export DIST_DIR=dist
 export GKI_BUILD_CONFIG_FRAGMENT="$FRAGMENT"
 # A full mrproper on every invocation makes rebuilds take ~40 minutes.
-# CLEAN=1 forces it; otherwise the object tree is reused.
+# build.sh runs `make mrproper` unless SKIP_MRPROPER=1.  The build fragment
+# defaults SKIP_MRPROPER to 1 so normal builds stay incremental; CLEAN=1 must
+# override that default, so export 0 (the fragment uses ${SKIP_MRPROPER:-1}).
 if [[ "${CLEAN:-0}" == "1" ]]; then
-    unset SKIP_MRPROPER || true
+    export SKIP_MRPROPER=0
+fi
+
+# Toolchain workaround: this kernel's gki_defconfig enables
+# CONFIG_UAPI_HEADER_TEST, but its dependency CC_CAN_LINK is false with the
+# Android clang + NDK combination used for GKI (the userspace link test in
+# scripts/cc-can-link.sh fails), so the option is dropped from .config and
+# build.sh's check_defconfig then rejects the defconfig.  Drop the line before
+# configuring.  repo sync restores the in-tree file, so this is re-applied on
+# every run and is idempotent.
+DEFCONFIG_FILE="$KROOT/common/arch/arm64/configs/gki_defconfig"
+if grep -q '^CONFIG_UAPI_HEADER_TEST=y$' "$DEFCONFIG_FILE"; then
+    sed -i '/^CONFIG_UAPI_HEADER_TEST=y$/d' "$DEFCONFIG_FILE"
+    echo "==> dropped CONFIG_UAPI_HEADER_TEST from gki_defconfig (toolchain workaround)"
 fi
 
 cd "$KROOT"

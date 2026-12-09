@@ -15,8 +15,8 @@
 # left in place so init can load it directly.
 #
 # Usage (after `mka bacon` or any target that produced vendor.img):
-#   source device/omix/X2034/patch-vendor-policy.sh
-# or simply run it; it sets up the build environment itself.
+#   device/omix/X2034/patch-vendor-policy.sh
+# It sets up its own environment, so it does not need envsetup/lunch.
 set -eo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -65,12 +65,17 @@ echo "33.0" > "$DEST/plat_sepolicy_vers.txt"
 
 # The build-time file_contexts only contains /vendor entries.  Compile the
 # full stock contexts so init also gets the stock labels for the kernel
-# filesystems (/sys, /dev, /proc, /data) at runtime.
+# filesystems (/sys, /dev, /proc, /data) at runtime.  This must not be skipped:
+# a stale vendor_file_contexts.bin from the AOSP policy would be loaded instead
+# and mislabel the stock MTK files at runtime.
 SEFC="$ROOT/out/host/linux-x86/bin/sefcontext_compile"
-if [[ -x "$SEFC" ]]; then
-    echo "==> compiling stock vendor_file_contexts.bin"
-    "$SEFC" -o "$DEST/vendor_file_contexts.bin" "$DEST/vendor_file_contexts"
+if [[ ! -x "$SEFC" ]]; then
+    echo "error: $SEFC not found; build the host tools first (mka bacon)" >&2
+    exit 1
 fi
+echo "==> compiling stock vendor_file_contexts.bin"
+rm -f "$DEST/vendor_file_contexts.bin"
+"$SEFC" -o "$DEST/vendor_file_contexts.bin" "$DEST/vendor_file_contexts"
 
 # Drop the images that embed the vendor policy.  They must be rebuilt by a
 # *single* make invocation together with the OTA zip: every invocation

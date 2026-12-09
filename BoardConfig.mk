@@ -75,6 +75,11 @@ TARGET_PREBUILT_KERNEL_HEADERS := $(GKI_KERNEL_ROOT)/dist/kernel-uapi-headers.ta
 ifeq ($(wildcard $(TARGET_PREBUILT_KERNEL)),)
 $(warning GKI kernel missing: $(TARGET_PREBUILT_KERNEL) -- run device/omix/X2034/build-kernel.sh before building boot.img)
 endif
+# Only needed if a module asks for device_kernel_headers; the same build.sh run
+# produces it, so warn (rather than fail the whole product) when it is absent.
+ifeq ($(wildcard $(TARGET_PREBUILT_KERNEL_HEADERS)),)
+$(warning GKI kernel UAPI headers missing: $(TARGET_PREBUILT_KERNEL_HEADERS) -- run device/omix/X2034/build-kernel.sh if a module needs device_kernel_headers)
+endif
 BOARD_USES_GENERIC_KERNEL_IMAGE := true
 BOARD_PREBUILT_DTBOIMAGE := $(DEVICE_PATH)/prebuilt/dtbo.img
 # vendor_boot is built from source.  The MTK vendor ramdisk payload (kernel

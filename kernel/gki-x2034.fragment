@@ -6,9 +6,9 @@
 # GKI boot.img/signing artifacts and the Bazel-based certification tools.
 BUILD_GKI_ARTIFACTS=
 BUILD_GKI_CERTIFICATION_TOOLS=
-# Reuse the object tree between runs; build-kernel.sh sets CLEAN=1 to force
-# a full rebuild.
-SKIP_MRPROPER=1
+# Reuse the object tree between runs; build-kernel.sh exports SKIP_MRPROPER=0
+# when called with CLEAN=1 to force a full rebuild.
+SKIP_MRPROPER=${SKIP_MRPROPER:-1}
 # The standalone build.sh KMI check only inspects vmlinux, so the symbols
 # exported by the system_dlkm modules (zs_* from zsmalloc.ko) look "missing"
 # even though they are in Module.symvers.  Kleaf sets
