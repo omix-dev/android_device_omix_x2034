@@ -32,7 +32,7 @@ IMAGES=(boot init_boot vendor_boot dtbo vbmeta vbmeta_system vbmeta_vendor)
 for img in "${IMAGES[@]}" super; do
   if [[ ! -f "$OUT/$img.img" ]]; then
     echo "missing $OUT/$img.img" >&2
-    echo "build with: ./run_build.sh   (or: mka bacon -j4 && m superimage -j4)" >&2
+    echo "build with: ./run_build.sh   (super.img is built by mka bacon)" >&2
     exit 1
   fi
 done

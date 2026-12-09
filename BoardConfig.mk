@@ -27,8 +27,12 @@ TARGET_BOARD_PLATFORM_GPU := mali-g57
 # Kernel (GKI2, built from AOSP android13-5.15-2024-11_r4)
 # INTERNAL_KERNEL_CMDLINE (used for vendor_boot's --vendor_cmdline) is derived
 # from BOARD_KERNEL_CMDLINE, so the stock MTK bootopt string must live here.
-BOARD_KERNEL_CMDLINE := bootopt=64S3,32N2,64N2
-BOARD_VENDOR_KERNEL_CMDLINE := bootopt=64S3,32N2,64N2
+# With boot header v4 the boot.img cmdline is ignored by the bootloader; the
+# kernel only sees vendor_boot's vendor_cmdline, so androidboot.selinux must be
+# part of this string.  The stock MTK vendor policy is Android 13 and cannot
+# fully satisfy the Android 16 recovery/system, so recovery runs permissive.
+BOARD_KERNEL_CMDLINE := bootopt=64S3,32N2,64N2 androidboot.selinux=permissive
+BOARD_VENDOR_KERNEL_CMDLINE := $(BOARD_KERNEL_CMDLINE)
 BOARD_KERNEL_BASE := 0x40000000
 BOARD_KERNEL_PAGESIZE := 4096
 BOARD_RAMDISK_OFFSET := 0x26f00000
@@ -47,7 +51,8 @@ BOARD_MKBOOTIMG_ARGS += --kernel_offset 0x00000000 \
     --ramdisk_offset $(BOARD_RAMDISK_OFFSET) \
     --tags_offset $(BOARD_TAGS_OFFSET) \
     --dtb_offset $(BOARD_DTB_OFFSET)
-BOARD_MKBOOTIMG_ARGS += --cmdline "androidboot.selinux=permissive"
+# (androidboot.selinux=permissive lives in BOARD_KERNEL_CMDLINE above so it
+#  reaches vendor_boot's vendor_cmdline, which the v4 bootloader honours.)
 BOARD_MKBOOTIMG_INIT_ARGS += --header_version $(BOARD_INIT_BOOT_HEADER_VERSION)
 BOARD_KERNEL_IMAGE_NAME := Image.lz4
 # The kernel is NOT a checked-in blob.  device/omix/X2034/build-kernel.sh
@@ -99,7 +104,9 @@ RECOVERY_DUPLICATE_FILES := \
     system_ext_file_contexts system_ext_property_contexts system_ext_service_contexts \
     vendor_file_contexts vendor_property_contexts vendor_service_contexts \
     odm_file_contexts odm_property_contexts
-BOARD_RECOVERY_IMAGE_PREPARE := @$(foreach f,$(RECOVERY_DUPLICATE_FILES),rm -f $(TARGET_RECOVERY_ROOT_OUT)/$(f);)
+# Recursive assignment: TARGET_RECOVERY_ROOT_OUT is not yet defined while
+# BoardConfig.mk is parsed, it must expand inside the recovery recipe.
+BOARD_RECOVERY_IMAGE_PREPARE = @$(foreach f,$(RECOVERY_DUPLICATE_FILES),rm -f $(TARGET_RECOVERY_ROOT_OUT)/$(f);)
 
 # Partitions (stock sizes, sector-exact where a prebuilt image is used)
 BOARD_BOOTIMAGE_PARTITION_SIZE := 67108864
@@ -115,6 +122,9 @@ BOARD_SUPER_PARTITION_GROUPS := main
 BOARD_MAIN_SIZE := 9661579264
 BOARD_MAIN_PARTITION_LIST := system system_ext product vendor vendor_dlkm odm_dlkm system_dlkm
 BOARD_USES_METADATA_PARTITION := true
+# flash.sh writes super.img directly, so mka bacon / droidcore must build it
+# from the final partition images instead of leaving a stale super.img behind.
+BOARD_BUILD_SUPER_IMAGE_BY_DEFAULT := true
 
 # system/product/system_ext are built here; keep enough headroom for AVB
 # hashtree/FEC so the image does not overflow when the source changes.

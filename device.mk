@@ -32,5 +32,13 @@ PRODUCT_BUILD_DEBUG_VENDOR_BOOT_IMAGE := false
 PRODUCT_COPY_FILES += \
     $(call find-copy-subdir-files,*,device/omix/X2034/vendor_ramdisk,$(TARGET_COPY_OUT_VENDOR_RAMDISK))
 
+# Recovery userspace tools.  AOSP only builds these when a product asks for
+# them; the stock MTK recovery payload ships all three, and recovery's init.rc
+# starts fastbootd / update_engine_sideload on demand.
+PRODUCT_PACKAGES += \
+    fastbootd \
+    update_engine_sideload \
+    fsck.f2fs.recovery
+
 # No recovery partition; force A/B OTA package generation for bacon.
 PRODUCT_BUILD_GENERIC_OTA_PACKAGE := true

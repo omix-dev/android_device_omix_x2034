@@ -82,8 +82,9 @@ AOSP vendor policy has been generated:
 - `plat_pub_versioned.cil` and `plat_sepolicy_vers.txt` for vendor API 33.
 
 After `mka bacon`, run `patch-vendor-policy.sh` to install these files in
-the vendor staging directory and rebuild `vendor.img`, `vbmeta_vendor.img`,
-`vbmeta.img` and `super.img`:
+the vendor staging directory and delete the now-stale `vendor.img`,
+`vbmeta_vendor.img`, `vbmeta.img` and `super.img`.  A following `mka bacon`
+rebuilds all of them (and the OTA) from the patched tree:
 
 ```bash
 source device/omix/X2034/patch-vendor-policy.sh
@@ -94,13 +95,13 @@ The regular `run_build.sh` in the source root calls this automatically.
 ## Build
 
 ```bash
-./run_build.sh          # builds the GKI kernel, then the ROM, then vendor policy + super
+./run_build.sh          # builds the GKI kernel, then the ROM, then vendor policy + final OTA
 ```
 
 `run_build.sh` runs, in order: `build-kernel.sh`, `mka bacon`,
-`patch-vendor-policy.sh`, and a final `m superimage`.  The last step is
-required: `super.img` must be written after the policy-patched `vendor.img`,
-otherwise it ships the old vendor partition.
+`patch-vendor-policy.sh`, and a final `mka bacon`.  The final pass is
+required: `super.img` and the OTA `payload.bin` must be written after the
+policy-patched `vendor.img`, otherwise they ship the old vendor partition.
 
 Manual equivalent:
 
@@ -110,11 +111,17 @@ device/omix/X2034/build-kernel.sh
 lunch lineage_X2034-bp4a-userdebug
 mka bacon -j4
 source device/omix/X2034/patch-vendor-policy.sh
-m superimage -j4
+mka bacon -j4
 ```
 
-`patch-vendor-policy.sh` rebuilds the images affected by the vendor policy;
-`m superimage -j4` is included in the script.
+`patch-vendor-policy.sh` only stages the stock policy and deletes the stale
+images; the second `mka bacon` rebuilds `vendor.img`, the chained vbmeta
+images, `super.img` and the OTA zip in one make invocation.  This matters:
+each make invocation regenerates `vendor.img` with a new build timestamp, so
+running e.g. `m vendorimage` and then `m superimage` separately leaves
+`vbmeta_vendor.img` signed against a vendor image that has already been
+replaced, and the bootloader rejects the slot.  Never run a separate
+`m superimage` after the final bacon.
 
 ## Flash
 
@@ -138,6 +145,47 @@ fastboot reboot
 ```
 
 Or use `WIPE=1 device/omix/X2034/flash.sh a`.
+
+### Booting Lineage recovery
+
+Recovery is merged into `vendor_boot.img` (no recovery partition).  After
+flashing the boot chain above:
+
+```bash
+fastboot reboot recovery
+```
+
+or select *Recovery mode* from the bootloader menu.  Recovery uses the stock
+MTK `recovery.fstab` (`device/omix/X2034/recovery.fstab`) and
+`init.recovery.mt6835.rc`, while `/system/bin/recovery` comes from Lineage.
+
+`adb` works in recovery without any authorization step.  The stock MTK
+`prop.default` is the only prop file init loads in recovery mode, so the
+vendor ramdisk staging file appends the recovery-only overrides
+`ro.build.type=userdebug`, `ro.debuggable=1` and `ro.adb.secure=0`
+(plus `ro.hardware=mt6835` and the `ro.recovery.usb.*` gadget ids).
+`ro.debuggable=1` starts root `adbd` automatically and enables the
+*Mount system* / *Enable ADB* menus; `ro.adb.secure=0` skips host key
+authorization (`/data`, which holds the authorized keys, is not mounted in
+recovery).  The same block also overrides the Android 13 version properties
+from the stock image with the Android 16 values (`ro.build.version.sdk=36`,
+`ro.build.version.release=16`) and adds `ro.lineage.version` /
+`ro.lineage.build.version`, because the recovery ramdisk has no
+`/system/build.prop` to supply them.
+
+The stock MTK vendor policy is Android 13 and cannot satisfy Android 16, so
+boot and recovery run with SELinux permissive.  The flag lives in
+`vendor_boot`'s `vendor_cmdline` (`BOARD_KERNEL_CMDLINE`), not in the boot
+image: with boot header v4 the bootloader ignores the boot.img cmdline field
+and only passes `vendor_boot`'s vendor command line to the kernel.  Unlike
+the properties above this does affect the normal boot as well; on an
+unlocked development device that is acceptable, but a production build
+needs a vendor policy matching the platform and an enforcing kernel.
+
+Note: `prebuilt/dtbo.img` differs from the `V.X2034.20250522.A` package
+`dtbo.img` by a single `clock-frequency = <400000>` property on the NFC I2C
+bus.  Both variants are compatible; the build re-signs whichever file is in
+`prebuilt/`.
 
 **Always flash the whole vbmeta chain together.**  `vbmeta_system.img` and
 `vbmeta_vendor.img` describe the digests of the images in `super.img`.  The

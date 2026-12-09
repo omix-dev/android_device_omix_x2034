@@ -72,14 +72,15 @@ if [[ -x "$SEFC" ]]; then
     "$SEFC" -o "$DEST/vendor_file_contexts.bin" "$DEST/vendor_file_contexts"
 fi
 
-# Force a rebuild of the images that embed the vendor policy.
+# Drop the images that embed the vendor policy.  They must be rebuilt by a
+# *single* make invocation together with the OTA zip: every invocation
+# regenerates vendor.img with a new build timestamp, so building vendorimage
+# and superimage separately leaves vbmeta_vendor signed against an image that
+# no longer exists (AVB rejects the slot on boot).
+#
+# run_build.sh calls this script and then runs `mka bacon`, which rebuilds
+# vendor.img, vbmeta_vendor.img, vbmeta.img, super.img and the OTA in one go
+# (BOARD_BUILD_SUPER_IMAGE_BY_DEFAULT is set).
 rm -f "$OUT/vendor.img" "$OUT/vbmeta_vendor.img" "$OUT/vbmeta.img" "$OUT/super.img"
 
-echo "==> rebuilding vendor / vbmeta / super images"
-cd "$ROOT"
-source build/envsetup.sh >/dev/null 2>&1
-lunch lineage_X2034-bp4a-userdebug >/dev/null
-m vendorimage vbmetavendorimage vbmetaimage -j4
-m superimage -j4
-
-echo "==> done: $OUT/vendor.img"
+echo "==> vendor policy staged; run 'mka bacon' to rebuild vendor + vbmeta + super + OTA"
