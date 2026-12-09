@@ -57,10 +57,21 @@ BOARD_MKBOOTIMG_INIT_ARGS += --header_version $(BOARD_INIT_BOOT_HEADER_VERSION)
 BOARD_KERNEL_IMAGE_NAME := Image.lz4
 # The kernel is NOT a checked-in blob.  device/omix/X2034/build-kernel.sh
 # builds the GKI 2.0 kernel from kernel/gki-5.15 (android13-5.15-2024-11_r4)
-# into kernel/gki-root/out/common and run_build.sh calls it before the ROM
-# build.  boot.img consumes that artifact directly.
-GKI_KERNEL_OUT := $(abspath kernel/gki-root/out/common)
+# with AOSP's build/build.sh and run_build.sh calls it before the ROM build.
+#
+# Lineage's kernel.mk cannot drive that GKI build (KMI symbol-list trimming,
+# LTO and the build.config files are handled by build.sh, not by a plain
+# `make gki_defconfig`), so the ROM build consumes the Image.lz4 that
+# build-kernel.sh produced.  kernel.mk otherwise classes every
+# TARGET_PREBUILT_KERNEL as an unsupported "prebuilt kernel" and prints the
+# deprecation block.  Pointing TARGET_PREBUILT_KERNEL_HEADERS at the UAPI
+# header tarball from the same kernel build is the documented way to declare
+# this intentional: the headers (and therefore the ABI the modules were
+# checked against) match the image exactly.
+GKI_KERNEL_ROOT := $(abspath kernel/gki-root)
+GKI_KERNEL_OUT := $(GKI_KERNEL_ROOT)/out/common
 TARGET_PREBUILT_KERNEL := $(GKI_KERNEL_OUT)/arch/arm64/boot/Image.lz4
+TARGET_PREBUILT_KERNEL_HEADERS := $(GKI_KERNEL_ROOT)/dist/kernel-uapi-headers.tar.gz
 ifeq ($(wildcard $(TARGET_PREBUILT_KERNEL)),)
 $(warning GKI kernel missing: $(TARGET_PREBUILT_KERNEL) -- run device/omix/X2034/build-kernel.sh before building boot.img)
 endif
