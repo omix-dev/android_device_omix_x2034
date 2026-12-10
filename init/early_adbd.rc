@@ -1,0 +1,56 @@
+# Bring-up debugging: bring up the USB/adb gadget as early as init can.
+#
+# The vendor `on post-fs` action creates /config/usb_gadget and mounts
+# functionfs on /dev/usb-ffs/adb.  `late-fs` runs right after that and well
+# before `on boot`, so we flip the USB config to "adb" here.
+#
+# The stock `adbd` service in the system image is marked `updatable`, which
+# makes init defer starting it until all APEX packages are ready.  During
+# bring-up the /data partition comes up read-only, apexd never finishes and
+# therefore the system adbd never starts -- leaving no way to attach.
+#
+# To get a debuggable shell regardless of APEX state we provide our own adbd
+# service here with the *same* binary/domain but WITHOUT the `updatable` flag.
+# SELinux is permissive during bring-up, so the adbd domain is fine.  adbd
+# opens /dev/usb-ffs/adb, writes the gadget descriptors and sets
+# sys.usb.ffs.ready=1, which then makes the standard init.usb.configfs.rc
+# action bind the UDC and enumerate the device to the host.
+service x2034_adbd /system/bin/adbd --root_seclabel=u:r:su:s0
+    class core
+    seclabel u:r:adbd:s0
+    user root
+    group root
+    # NOTE: deliberately not `updatable` and no `socket adbd` (auth.cpp
+    # tolerates the missing control socket; ro.adb.secure=0 means no keys).
+
+# Bring-up diagnostics: dump USB/adbd/APEX/data state + dmesg into pmsg-ramoops
+# so it can be read back from recovery even when the framework never starts.
+service x2034_diag /vendor/bin/sh /vendor/bin/x2034_diag.sh
+    class core
+    user root
+    group root
+    seclabel u:r:shell:s0
+    oneshot
+    disabled
+
+# Litmus test: if our rc file is loaded and /metadata is writable, this file
+# appears; used to tell "init never parsed us" apart from "service failed".
+on post-fs-data
+    write /metadata/x2034_rc_loaded.txt "X2034 post-fs-data ran\n"
+
+on boot
+    write /metadata/x2034_rc_loaded.txt "X2034 boot ran\n"
+    write /dev/pmsg0 X2034_BOOT_RAN
+    start x2034_diag
+    start x2034_adbd
+
+on late-fs
+    setprop sys.usb.configfs 1
+    setprop sys.usb.controller "11201000.usb0"
+    setprop vendor.usb.controller "11201000.usb0"
+    setprop sys.usb.config adb
+    start x2034_diag
+
+# Start our gate-free adbd whenever the USB config is (re)set to adb.
+on property:sys.usb.config=adb
+    start x2034_adbd

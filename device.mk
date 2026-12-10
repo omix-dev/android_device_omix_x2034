@@ -11,6 +11,14 @@ PRODUCT_SYSTEM_PROPERTIES += \
     ro.hardware.hwcomposer=mtk_common \
     ro.hardware.gatekeeper=trustonic
 
+# Early/always-on adb for bring-up debugging:
+#  - ro.adb.secure=0 disables adb key authentication so adbd is usable as soon
+#    as it starts, even with a wiped/empty /data.
+#  - persist.sys.usb.config=adb selects the adb USB function from boot.
+PRODUCT_SYSTEM_PROPERTIES += \
+    ro.adb.secure=0 \
+    persist.sys.usb.config=adb
+
 # Include the stock VNDK 33 snapshot for the Android 13 vendor
 PRODUCT_EXTRA_VNDK_VERSIONS := 33
 
@@ -21,7 +29,39 @@ PRODUCT_USE_DYNAMIC_PARTITIONS := true
 # vendor ramdisk (BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT), so no separate
 # recovery partition/image is produced.
 PRODUCT_BUILD_VENDOR_BOOT_IMAGE := true
-PRODUCT_BUILD_DEBUG_VENDOR_BOOT_IMAGE := false
+# Build vendor_boot-debug.img from this tree (adb_debug.prop + force_debuggable)
+# so early adb can be enabled without flashing anything from the stock package.
+PRODUCT_BUILD_DEBUG_VENDOR_BOOT_IMAGE := true
+
+# Vendor copy of libapexsupport.so.  NOTE: with this installed, linkerconfig
+# aborts at boot with
+#   duplicate: libapexsupport.so is provided by default and system in [vendor]
+# because the platform already provides it via LLNDK.  That SIGABRT prevents
+# /linkerconfig/ld.config.txt from being generated, which makes vendor HALs fail
+# to resolve libraries (e.g. keymint's android.hardware.security.keymint-V2-ndk.so).
+# The LLNDK copy is sufficient, so this module is intentionally NOT installed.
+# PRODUCT_PACKAGES += x2034_libapexsupport_vendor
+
+# Early adbd + diagnostics for bring-up debugging.  The service definitions live
+# inside the stock vendor init.mt6835.rc (patched below via sed-free append in
+# init.mt6835.rc) because init only reliably parses /vendor/etc/init/hw/*.rc on
+# this MTK target.  Only the helper script needs copying.
+PRODUCT_COPY_FILES += \
+    device/omix/X2034/init/x2034_diag.sh:$(TARGET_COPY_OUT_VENDOR)/bin/x2034_diag.sh \
+    device/omix/X2034/init/x2034_diag_bg.sh:$(TARGET_COPY_OUT_VENDOR)/bin/x2034_diag_bg.sh \
+    device/omix/X2034/init/x2034_mark.sh:$(TARGET_COPY_OUT_VENDOR)/bin/x2034_mark.sh
+
+# The stock keymint HAL (android.hardware.security.keymint@2.0-service.trustonic)
+# was linked against the V2 AIDL NDK library.  The vendor is built in
+# VNDK-lite/snapshot mode, so the vendor linker namespace does NOT see the vndk
+# apex copy; it only searches /odm/${LIB}, /vendor/${LIB}, /vendor/${LIB}/hw and
+# /vendor/${LIB}/egl.  The extracted blobs ship only V1 in /vendor/lib64 and the
+# build's Soong install for this lib goes to /system, so place the matching
+# VNDK-33 arm64 copy in /vendor/lib64/hw (a searched path with no Soong target
+# collision).  Without it the HAL dies with:
+#   CANNOT LINK EXECUTABLE ...: library "android.hardware.security.keymint-V2-ndk.so" not found
+PRODUCT_COPY_FILES += \
+    prebuilts/vndk/v33/arm64/arch-arm64-armv8-a/shared/vndk-core/android.hardware.security.keymint-V2-ndk.so:$(TARGET_COPY_OUT_VENDOR)/lib64/hw/android.hardware.security.keymint-V2-ndk.so
 
 # The zygote init scripts are patched by device/omix/X2034/Android.mk so that
 # zygote/zygote_secondary are `updatable` and starting in the default mount

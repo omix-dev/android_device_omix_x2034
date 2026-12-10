@@ -29,6 +29,9 @@ LOCAL_PATH := $(call my-dir)
 # so making it depend on our stamp forces the right ordering:
 #
 #   stock rc installed -> stamp (cp our rc over it) -> file_list -> system.img
+# Evaluated immediately: LOCAL_PATH is redefined by every Android.mk that
+# is parsed after this one, and recipe lines are expanded at execution time.
+X2034_INIT_DIR := $(LOCAL_PATH)/init
 X2034_ZYGOTE_RC_DIR := $(TARGET_OUT)/etc/init/hw
 X2034_ZYGOTE_STAMP := $(PRODUCT_OUT)/obj/X2034_zygote_rc.stamp
 X2034_ZYGOTE_RCS := \
@@ -36,11 +39,11 @@ X2034_ZYGOTE_RCS := \
     $(X2034_ZYGOTE_RC_DIR)/init.zygote64_32.rc
 
 $(X2034_ZYGOTE_STAMP): $(X2034_ZYGOTE_RCS) \
-        $(LOCAL_PATH)/init/init.zygote64.rc \
-        $(LOCAL_PATH)/init/init.zygote64_32.rc
+        $(X2034_INIT_DIR)/init.zygote64.rc \
+        $(X2034_INIT_DIR)/init.zygote64_32.rc
 	@echo "Patching zygote init scripts (updatable)"
-	cp -f $(LOCAL_PATH)/init/init.zygote64.rc $(X2034_ZYGOTE_RC_DIR)/init.zygote64.rc
-	cp -f $(LOCAL_PATH)/init/init.zygote64_32.rc $(X2034_ZYGOTE_RC_DIR)/init.zygote64_32.rc
+	cp -f $(X2034_INIT_DIR)/init.zygote64.rc $(X2034_ZYGOTE_RC_DIR)/init.zygote64.rc
+	cp -f $(X2034_INIT_DIR)/init.zygote64_32.rc $(X2034_ZYGOTE_RC_DIR)/init.zygote64_32.rc
 	touch $@
 
 $(PRODUCT_OUT)/obj/PACKAGING/system_intermediates/file_list.txt: $(X2034_ZYGOTE_STAMP)
