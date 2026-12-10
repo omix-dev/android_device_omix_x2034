@@ -23,6 +23,11 @@ PRODUCT_USE_DYNAMIC_PARTITIONS := true
 PRODUCT_BUILD_VENDOR_BOOT_IMAGE := true
 PRODUCT_BUILD_DEBUG_VENDOR_BOOT_IMAGE := false
 
+# The zygote init scripts are patched by device/omix/X2034/Android.mk so that
+# zygote/zygote_secondary are `updatable` and starting in the default mount
+# namespace (a second installable module at the same /system path is rejected
+# by the build system).  See that file and init/init.zygote64*.rc.
+
 # MTK vendor ramdisk payload: kernel modules, first-stage fstab/fsck tools and
 # the stock recovery helpers that the firmware expects.  Staged from the stock
 # vendor_boot so the resulting image is byte-compatible with the vendor stack.

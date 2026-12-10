@@ -1,0 +1,18 @@
+# X2034 override of system/core/rootdir/init.zygote64_32.rc
+#
+# Note: the imported init.zygote64.rc is the device override in this same
+# directory, so the primary zygote service also carries `updatable`.
+import /system/etc/init/hw/init.zygote64.rc
+
+# app_process32 also needs libnativeloader.so from the com.android.art APEX,
+# so it must not be started before the default mount namespace is ready either.
+service zygote_secondary /system/bin/app_process32 -Xzygote /system/bin --zygote --socket-name=zygote_secondary --enable-lazy-preload
+    class main
+    updatable
+    priority -20
+    user root
+    group root readproc reserved_disk
+    socket zygote_secondary stream 660 root system
+    socket usap_pool_secondary stream 660 root system
+    onrestart restart zygote
+    task_profiles ProcessCapacityHigh MaxPerformance

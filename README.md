@@ -167,9 +167,9 @@ fastboot flash boot_a          $OUT/boot.img
 fastboot flash init_boot_a     $OUT/init_boot.img
 fastboot flash vendor_boot_a   $OUT/vendor_boot.img
 fastboot flash dtbo_a          $OUT/dtbo.img
-fastboot flash vbmeta_a        $OUT/vbmeta.img
-fastboot flash vbmeta_system_a $OUT/vbmeta_system.img
-fastboot flash vbmeta_vendor_a $OUT/vbmeta_vendor.img
+fastboot --disable-verity --disable-verification flash vbmeta_a        $OUT/vbmeta.img
+fastboot --disable-verity --disable-verification flash vbmeta_system_a $OUT/vbmeta_system.img
+fastboot --disable-verity --disable-verification flash vbmeta_vendor_a $OUT/vbmeta_vendor.img
 fastboot flash super           $OUT/super.img
 fastboot erase userdata
 fastboot erase metadata
