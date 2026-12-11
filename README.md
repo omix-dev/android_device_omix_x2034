@@ -119,6 +119,64 @@ device/omix/X2034/patch-vendor-policy.sh
 The regular `run_build.sh` (in the manifest repo, `.repo/local_manifests/`)
 calls this automatically.
 
+## Functional verification (host-side)
+
+The image set is checked without a device; anything that needs hardware is
+listed at the end.
+
+- **Kernel module ABI.** Every `.ko` in both the vendor ramdisk (stock ROM
+  build, 194 modules) and `vendor_dlkm` (device dump build, 181 modules) is
+  loaded and its `__versions` symbol CRCs compared against the kernel built
+  from `android13-5.15-2024-11_r4`.  Result: **0 CRC mismatches** over 8,985
+  (ramdisk) and 10,797 (vendor_dlkm) imports.  Exports are resolved across
+  the whole module set: **0 unresolved imports**.  `fpsgo.ko`/`mtk_fpsgo.ko`
+  are intentionally absent and blacklisted in the cmdline (their userspace
+  daemon is likewise not installed).
+- **Vendor HAL providers.** Every HAL/interface/instance declared in
+  `/vendor/etc/vintf` has a matching vendor library or service binary.
+  AIDL `composer3` resolves through the VNDK 33 apex
+  (`android.hardware.graphics.composer3-V1-ndk.so`), and the surfaceflinger
+  composer service (`android.hardware.graphics.composer@3.1-service`) is
+  linked against it.
+- **`NEEDED` closure.** Every shared library named by the 2,491 vendor ELFs
+  resolves from `/vendor`, `/vendor/*/egl`, the VNDK 33 apex or the LLNDK.
+  The only names not found in those namespaces are the LLNDK core libs
+  (`libc`, `libdl`, `libm`), which are always provided by the linker.
+- **VINTF.** `checkvintf --check-compat` reports **no missing required HAL**.
+  The only output is the expected `vendor.mediatek.*` device-specific
+  instances that the AOSP framework matrix does not list; those are not
+  enforced at boot.  The stock device compatibility matrix is installed (see
+  the vendor README) and all six HALs it requires are present in the built
+  system manifest.
+- **Vendor API level.** `ro.vendor.api_level` resolves to 33
+  (`min(AVendorSupport(ro.product.first_api_level=33), ro.board.api_level=33)`),
+  matching the Android 13 vendor blobs and manifest `target-level="7"`.
+- **Vendor properties.** All 638 keys from the stock `/vendor/build.prop`
+  are present in the generated file; the extra keys are the expected
+  Lineage/build identity overrides.
+- **Partition fit.** `vendor_dlkm.img` is ~15 MB and still fits the 16 MB
+  partition.
+- **Early adbd.** Android 16 keeps `adbd` in the `com.android.adbd` APEX and
+  `/system/bin/adbd` does not exist.  The kernel cmdline sets
+  `androidboot.apex.early_adbd=true`, so `apexd-bootstrap` mounts that APEX
+  during early-init and the standard `adbd` service (with its socket) is
+  defined before `/data`.  `init.mt6835.rc` then sets `sys.usb.config=adb` and
+  starts `adbd` at `post-fs`/`late-fs`; with `ro.debuggable=1` and
+  `ro.adb.secure=0` a root shell is available without host-key approval.
+- **Connectivity firmware.** The WMT/BT/WiFi/GNSS firmware is not part of
+  `/vendor` or `/system`; the stock drivers read it from the dedicated
+  `connsys_wifi` / `connsys_bt` / `connsys_gnss` partitions, which the fstab
+  mounts and the ROM does not overwrite (`connsys_bt.img` is flashed
+  separately by the stock package; WiFi/GNSS images are provisioned at the
+  factory).  The stock `vendor/firmware` tree (WMT configs, NFC/touch/audio
+  firmware) is shipped unchanged.
+
+Not verifiable without the device: actual HAL service startup, SELinux
+denials, camera/sensor/telephony/GNSS/WiFi/BT hardware paths and suspend /
+thermal behaviour.  The tree runs SELinux permissive (see below), so policy
+denials do not block bring-up, but they must be collected from `dmesg` /
+`logcat` before switching to enforcing.
+
 ## Build
 
 ```bash

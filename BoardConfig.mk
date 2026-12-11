@@ -31,7 +31,7 @@ TARGET_BOARD_PLATFORM_GPU := mali-g57
 # kernel only sees vendor_boot's vendor_cmdline, so androidboot.selinux must be
 # part of this string.  The stock MTK vendor policy is Android 13 and cannot
 # fully satisfy the Android 16 recovery/system, so recovery runs permissive.
-BOARD_KERNEL_CMDLINE := bootopt=64S3,32N2,64N2 androidboot.selinux=permissive module_blacklist=mtk_fpsgo,fpsgo
+BOARD_KERNEL_CMDLINE := bootopt=64S3,32N2,64N2 androidboot.selinux=permissive androidboot.apex.early_adbd=true module_blacklist=mtk_fpsgo,fpsgo
 BOARD_VENDOR_KERNEL_CMDLINE := $(BOARD_KERNEL_CMDLINE)
 BOARD_KERNEL_BASE := 0x40000000
 BOARD_KERNEL_PAGESIZE := 4096
@@ -250,7 +250,11 @@ TARGET_USES_MKE2FS := true
 # /odm has no separate partition; expose /vendor/odm at /odm.
 BOARD_ROOT_EXTRA_SYMLINKS := /odm:/vendor/odm
 
-# Stock MTK VINTF metadata is shipped from the vendor partition
+# Stock MTK VINTF metadata is shipped from the vendor partition.  The device
+# compatibility matrix must be declared here: the platform otherwise installs
+# system/libhidl/vintfdata/device_compatibility_matrix.default.xml, which does
+# not declare the framework HALs the MTK vendor image requires.
+DEVICE_MATRIX_FILE := vendor/omix/X2034/proprietary/vendor/etc/vintf/compatibility_matrix.xml
 BUILD_BROKEN_VINTF_PRODUCT_COPY_FILES := true
 
 # Stock app-embedded JNI blobs are copied with their APKs
