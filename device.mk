@@ -3,20 +3,20 @@
 #
 $(call inherit-product, vendor/omix/X2034/X2034-vendor.mk)
 
-# System properties required by the MT6835 vendor stack
-PRODUCT_SYSTEM_PROPERTIES += \
-    ro.hardware.egl=meow \
-    ro.hardware.vulkan=mali \
-    ro.hardware.gralloc=common \
-    ro.hardware.hwcomposer=mtk_common \
-    ro.hardware.gatekeeper=trustonic
+# The MT6835 HAL loader tags (ro.hardware.egl/vulkan/gralloc/hwcomposer/
+# gatekeeper) are PRODUCT_VENDOR_PROPERTIES in vendor_properties.mk: init and
+# the HAL loaders read them from the vendor partition before system properties
+# are available, so they must not also be duplicated here.
 
 # Early/always-on adb for bring-up debugging:
 #  - ro.adb.secure=0 disables adb key authentication so adbd is usable as soon
 #    as it starts, even with a wiped/empty /data.
+#  - ro.debuggable=1 keeps the userdebug adbd behaviour (adb root) and is also
+#    what the stock vendor prop block would otherwise force back to 0.
 #  - persist.sys.usb.config=adb selects the adb USB function from boot.
 PRODUCT_SYSTEM_PROPERTIES += \
     ro.adb.secure=0 \
+    ro.debuggable=1 \
     persist.sys.usb.config=adb
 
 # Include the stock VNDK 33 snapshot for the Android 13 vendor
@@ -33,19 +33,22 @@ PRODUCT_BUILD_VENDOR_BOOT_IMAGE := true
 # so early adb can be enabled without flashing anything from the stock package.
 PRODUCT_BUILD_DEBUG_VENDOR_BOOT_IMAGE := true
 
-# Vendor copy of libapexsupport.so.  NOTE: with this installed, linkerconfig
-# aborts at boot with
+# libapexsupport is an LLNDK library built from source
+# (system/apex/libs/libapexsupport).  Install the platform variant; the vendor
+# "default" namespace resolves it through the generated LLNDK allowlist, which
+# is what libbinder.so in /vendor/lib64 needs.
+#
+# Do NOT install a vendor copy of this library: linkerconfig then aborts with
 #   duplicate: libapexsupport.so is provided by default and system in [vendor]
-# because the platform already provides it via LLNDK.  That SIGABRT prevents
-# /linkerconfig/ld.config.txt from being generated, which makes vendor HALs fail
-# to resolve libraries (e.g. keymint's android.hardware.security.keymint-V2-ndk.so).
-# The LLNDK copy is sufficient, so this module is intentionally NOT installed.
-# PRODUCT_PACKAGES += x2034_libapexsupport_vendor
+# and /linkerconfig/ld.config.txt is never generated, which breaks dynamic
+# linking for every vendor HAL (and for keystore2).
+PRODUCT_PACKAGES += \
+    libapexsupport
 
 # Early adbd + diagnostics for bring-up debugging.  The service definitions live
-# inside the stock vendor init.mt6835.rc (patched below via sed-free append in
-# init.mt6835.rc) because init only reliably parses /vendor/etc/init/hw/*.rc on
-# this MTK target.  Only the helper script needs copying.
+# inside the stock vendor init.mt6835.rc because init only reliably parses
+# /vendor/etc/init/hw/*.rc on this MTK target.  Only the helper scripts need
+# copying into the vendor image.
 PRODUCT_COPY_FILES += \
     device/omix/X2034/init/x2034_diag.sh:$(TARGET_COPY_OUT_VENDOR)/bin/x2034_diag.sh \
     device/omix/X2034/init/x2034_diag_bg.sh:$(TARGET_COPY_OUT_VENDOR)/bin/x2034_diag_bg.sh \

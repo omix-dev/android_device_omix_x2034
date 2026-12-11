@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Independent hang witness.  Rollng log in /tmp mirrored into `misc` scratch at
+# Independent hang witness.  Rolling log in /tmp mirrored into `misc` scratch at
 # 128K..248K; full dmesg mirrored at 288K..~500K; boot-stage marker lives at 256K.
 # Recovery reads:
 #   dd if=/dev/block/by-name/misc bs=1 skip=131072 count=120000 2>/dev/null | strings
