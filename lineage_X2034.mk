@@ -1,6 +1,15 @@
 #
 # LineageOS product definition for OMIX X2034
 #
+
+# Lineage's common.mk sets PRODUCT_NOT_DEBUGGABLE_IN_USERDEBUG by default, which
+# makes the build emit ro.debuggable=0 even on userdebug.  That also strips any
+# ro.debuggable override from PRODUCT_SYSTEM_PROPERTIES, so the only supported
+# way to keep a debuggable userdebug build is WITH_ADB_INSECURE.  It additionally
+# sets ro.adb.secure=0 (adb key auth disabled), which is what this bring-up tree
+# wants anyway.  This must be defined before common_full_phone.mk is inherited.
+WITH_ADB_INSECURE := true
+
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
 # This device has an init_boot partition and a generic (vendor) ramdisk.

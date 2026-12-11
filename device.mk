@@ -11,12 +11,15 @@ $(call inherit-product, vendor/omix/X2034/X2034-vendor.mk)
 # Early/always-on adb for bring-up debugging:
 #  - ro.adb.secure=0 disables adb key authentication so adbd is usable as soon
 #    as it starts, even with a wiped/empty /data.
-#  - ro.debuggable=1 keeps the userdebug adbd behaviour (adb root) and is also
-#    what the stock vendor prop block would otherwise force back to 0.
 #  - persist.sys.usb.config=adb selects the adb USB function from boot.
+#
+# ro.debuggable is intentionally NOT set here: the build system strips it from
+# PRODUCT_SYSTEM_PROPERTIES and generates it itself.  Lineage would force it to
+# 0 on userdebug unless WITH_ADB_INSECURE is defined, so that is set in
+# lineage_X2034.mk before common_full_phone.mk is inherited (this also supplies
+# ro.adb.secure=0 on system_ext).
 PRODUCT_SYSTEM_PROPERTIES += \
     ro.adb.secure=0 \
-    ro.debuggable=1 \
     persist.sys.usb.config=adb
 
 # Include the stock VNDK 33 snapshot for the Android 13 vendor
