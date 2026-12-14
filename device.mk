@@ -48,15 +48,6 @@ PRODUCT_BUILD_DEBUG_VENDOR_BOOT_IMAGE := true
 PRODUCT_PACKAGES += \
     libapexsupport
 
-# Early adbd + diagnostics for bring-up debugging.  The service definitions live
-# inside the stock vendor init.mt6835.rc because init only reliably parses
-# /vendor/etc/init/hw/*.rc on this MTK target.  Only the helper scripts need
-# copying into the vendor image.
-PRODUCT_COPY_FILES += \
-    device/omix/X2034/init/x2034_diag.sh:$(TARGET_COPY_OUT_VENDOR)/bin/x2034_diag.sh \
-    device/omix/X2034/init/x2034_diag_bg.sh:$(TARGET_COPY_OUT_VENDOR)/bin/x2034_diag_bg.sh \
-    device/omix/X2034/init/x2034_mark.sh:$(TARGET_COPY_OUT_VENDOR)/bin/x2034_mark.sh
-
 # The stock keymint HAL (android.hardware.security.keymint@2.0-service.trustonic)
 # was linked against the V2 AIDL NDK library.  The vendor is built in
 # VNDK-lite/snapshot mode, so the vendor linker namespace does NOT see the vndk
