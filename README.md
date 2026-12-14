@@ -213,6 +213,53 @@ running e.g. `m vendorimage` and then `m superimage` separately leaves
 replaced, and the bootloader rejects the slot.  Never run a separate
 `m superimage` after the final bacon.
 
+### vendor_boot: staged files are not build outputs
+
+`mka vendorbootimage` packs `$(PRODUCT_OUT)/vendor_ramdisk` as-is.  That
+directory is filled by `PRODUCT_COPY_FILES` from
+`device/omix/X2034/vendor_ramdisk`, but a file already present there is only
+refreshed when its mtime is older than the source.  A
+`lib/modules/modules.load` that has lost `mediatek-cpufreq-hw.ko` makes the
+kernel panic in `cpufreq_sugov_ext` before userspace starts, so the device
+resets in a loop and neither adb nor fastbootd ever comes up (see
+`x2034snap/20261214-bootlogo/NOTES.md`).
+
+Check the staging directory before building or flashing:
+
+```bash
+R=out/target/product/X2034/vendor_ramdisk
+wc -c $R/lib/modules/modules.load          # must be 2860
+grep -c mediatek-cpufreq-hw $R/lib/modules/modules.load   # must be 1
+ls out/target/product/X2034/recovery/root/system/bin/recovery.disabled  # must not exist
+```
+
+Then diff the new image against the known-good one before flashing:
+
+```bash
+/home/pardus/x2034log/flashgate.py <known-good.img> out/target/product/X2034/vendor_boot.img
+# 0 = no difference, flash
+# 2 = cpio inode/mtime only, contents identical -> add --accept-metadata after review
+# 1 = real content difference -> do not flash
+```
+
+### vendor.img is built in three steps
+
+`mka vendorimage` re-installs the Android 16 `libc++.so` (and friends) into the
+vendor staging directory; the FAKE module copies the stock blobs back and
+removes them.  Run, in this order:
+
+```bash
+mka vendorimage
+mka x2034_vendor_blob_win_system_shared   # "no work to do" means the FAKE
+                                          # marker must be deleted first:
+                                          # rm -f out/target/product/X2034/fake_packages/x2034_vendor_blob_win_system_shared
+mka vendorimage-nodeps
+```
+
+Verify the result with `verify3.py <vendor.raw> <scratch-dir>` (convert the
+sparse image with `simg2img` first).  The second argument is a scratch
+directory that the script deletes with `rm -rf`; never pass a source tree.
+
 ## Flash
 
 From the source root, with the phone in fastboot and the bootloader

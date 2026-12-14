@@ -31,7 +31,13 @@ TARGET_BOARD_PLATFORM_GPU := mali-g57
 # kernel only sees vendor_boot's vendor_cmdline, so androidboot.selinux must be
 # part of this string.  The stock MTK vendor policy is Android 13 and cannot
 # fully satisfy the Android 16 recovery/system, so recovery runs permissive.
-BOARD_KERNEL_CMDLINE := bootopt=64S3,32N2,64N2 androidboot.selinux=permissive module_blacklist=mtk_fpsgo,fpsgo
+#
+# printk.devkmsg=on keeps /dev/kmsg writable from userspace.  It is part of the
+# vendor_boot image that is known to boot on this device (see
+# x2034snap/20261214-bootlogo/NOTES.md) and is needed for the early-boot kernel
+# log capture used while debugging; without it the image also differs from
+# the proven one, which the flash gate (AGENT_RULES.md madde 2) rejects.
+BOARD_KERNEL_CMDLINE := bootopt=64S3,32N2,64N2 androidboot.selinux=permissive module_blacklist=mtk_fpsgo,fpsgo printk.devkmsg=on
 BOARD_VENDOR_KERNEL_CMDLINE := $(BOARD_KERNEL_CMDLINE)
 BOARD_KERNEL_BASE := 0x40000000
 BOARD_KERNEL_PAGESIZE := 4096
