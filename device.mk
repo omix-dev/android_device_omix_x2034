@@ -81,3 +81,44 @@ PRODUCT_PACKAGES += \
 
 # No recovery partition; force A/B OTA package generation for bacon.
 PRODUCT_BUILD_GENERIC_OTA_PACKAGE := true
+
+# ---------------------------------------------------------------------------
+# /vendor must contain the stock Android 13 blobs only.
+#
+# The Android 13 vendor is a prebuilt blob set; the platform (system) is
+# Android 16 and exposes the required ABI through the com.android.vndk.v33
+# apex (see PRODUCT_EXTRA_VNDK_VERSIONS).  The generic AOSP vendor package
+# lists (base_vendor.mk / telephony_vendor.mk / handheld_vendor.mk, pulled in
+# through base.mk) however also build a few dozen modules that produce files
+# with the same names as stock vendor blobs.  Those modules are built against
+# the Android 16 "current" VNDK, so they install A16 copies of libbinder,
+# libbase, libc++, libcrypto, libz, libril, libeffects, ... into /vendor and
+# overwrite the blobs.  The A13 binaries then resolve those A16 libraries,
+# which is ABI-incompatible:
+#
+#   library "libapexsupport.so" not found: needed by /vendor/lib64/libbinder.so
+#     (A16 libbinder, absent from the v33 LLNDK allowlist)
+#   cannot locate symbol "android::base::Basename" referenced by
+#     /apex/com.android.vndk.v33/lib64/libunwindstack.so
+#   cannot locate symbol "CBS_init" referenced by
+#     /apex/com.android.vndk.v33/lib64/libssl.so
+#     (A16 libbase/libcrypto shadow the v33 ones)
+#
+# Every vendor HAL therefore dies at startup and system_server never finishes
+# booting.
+#
+# The collision is resolved in vendor/omix/X2034/Android.bp: for each colliding
+# AOSP module there is a same-named prebuilt module with prefer:true that
+# installs the stock blob.  Soong then drops the AOSP source module and with it
+# every A16 shared-library dependency it used to install into /vendor.  The
+# three vendor_available-only libraries that cannot be expressed this way are
+# restored by an ordered post-install copy in vendor/omix/X2034/Android.mk.
+#
+# A PRODUCT_PACKAGES filter does not work here: inherit-product only records
+# @inherit: markers, so a product makefile never sees the inherited list.
+#
+# The ordered post-install copy lives in the FAKE module below; it must be part
+# of the product or the copy/delete steps never run.
+PRODUCT_PACKAGES += \
+    x2034_vendor_blob_win_system_shared
+# ---------------------------------------------------------------------------
