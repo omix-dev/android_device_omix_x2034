@@ -10,9 +10,10 @@
 #
 # The patched vendor_sepolicy.cil contains a small prelude that defines the
 # MTK platform types/attributes that AOSP's API 33 compatibility policy does
-# not know about.  precompiled_sepolicy was compiled against the platform's
-# current policy plus the API 33 mapping, and the platform hash files are
-# left in place so init can load it directly.
+# not know about.  precompiled_sepolicy is compiled here from the platform's
+# current policy artifacts, the API 33 mapping/compat CIL, the stock MTK
+# vendor CIL and the device addendum enforcing_fixes.cil.  The platform hash
+# files are left in place so init can load it directly.
 #
 # Usage (after `mka bacon` or any target that produced vendor.img):
 #   device/omix/X2034/patch-vendor-policy.sh
@@ -41,19 +42,53 @@ fi
 # plat_sepolicy_vers.txt) and the stock CIL/policy were already staged from
 # vendor/omix/X2034/proprietary/vendor/etc/selinux.  Only the Android 16
 # compatibility artifacts need to overwrite them here.
-echo "==> installing stock MTK vendor SELinux policy"
+echo "==> installing stock MTK vendor SELinux policy CIL"
 for f in \
     vendor_sepolicy.cil \
-    plat_pub_versioned.cil \
-    precompiled_sepolicy
+    plat_pub_versioned.cil
 do
     cp -f "$SRC/$f" "$DEST/$f"
 done
 
-# The precompiled policy was compiled for the API 33 vendor.  The generated
-# Android 16 vendor policy has no MTK domains, so do not let init fall back
-# to it.
+# The precompiled policy is compiled for the API 33 vendor against the
+# platform policy currently staged in out/.  The generated Android 16 vendor
+# policy has no MTK domains, so do not let init fall back to it.
 echo "33.0" > "$DEST/plat_sepolicy_vers.txt"
+
+SECILC="$ROOT/out/host/linux-x86/bin/secilc"
+SOONG="$ROOT/out/soong/.intermediates/system/sepolicy"
+GENFS="$SOONG/compat/plat_sepolicy_genfs_202504.cil/android_arm64_armv8-2a/plat_sepolicy_genfs_202504.cil"
+PLAT="$SOONG/plat_sepolicy.cil/android_common/plat_sepolicy.cil"
+SYS_EXT="$SOONG/system_ext_sepolicy.cil/android_common/X2034/system_ext_sepolicy.cil"
+PRODUCT="$SOONG/product_sepolicy.cil/android_common/X2034/product_sepolicy.cil"
+ODM="$SOONG/odm_sepolicy.cil/android_common/X2034/odm_sepolicy.cil"
+PLAT_MAP="$SOONG/plat_mapping_file/android_common/202504.cil"
+SYS_EXT_MAP="$SOONG/system_ext_mapping_file/android_common/X2034/202504.cil"
+PROD_MAP="$SOONG/product_mapping_file/android_common/X2034/202504.cil"
+MAP33="$OUT/system/etc/selinux/mapping/33.0.cil"
+COMPAT33="$SOONG/compat/33.0.compat.cil/android_common/gen/33.0.compat.cil"
+ADDENDUM="$ROOT/vendor/omix/X2034/vendor_boot/vendor_selinux/enforcing_fixes.cil"
+
+if [[ ! -x "$SECILC" ]]; then
+    echo "error: $SECILC not found; build the host tools first" >&2
+    exit 1
+fi
+for f in "$GENFS" "$PLAT" "$SYS_EXT" "$PRODUCT" "$ODM" \
+         "$PLAT_MAP" "$SYS_EXT_MAP" "$PROD_MAP" "$MAP33" "$COMPAT33" "$ADDENDUM"; do
+    if [[ ! -f "$f" ]]; then
+        echo "error: policy input missing: $f" >&2
+        exit 1
+    fi
+done
+
+echo "==> compiling precompiled_sepolicy (API 33 vendor + platform + enforcing fixes)"
+rm -f "$DEST/precompiled_sepolicy"
+"$SECILC" -m -M true -G -c 33 -N \
+    "$GENFS" "$PLAT" "$SYS_EXT" "$PRODUCT" \
+    "$DEST/plat_pub_versioned.cil" "$DEST/vendor_sepolicy.cil" "$ODM" \
+    "$PLAT_MAP" "$SYS_EXT_MAP" "$PROD_MAP" \
+    "$MAP33" "$COMPAT33" "$ADDENDUM" \
+    -o "$DEST/precompiled_sepolicy" -f /dev/null
 
 # The build-time file_contexts only contains /vendor entries.  Compile the
 # full stock contexts so init also gets the stock labels for the kernel
