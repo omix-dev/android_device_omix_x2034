@@ -19,7 +19,13 @@ TARGET_2ND_CPU_VARIANT_RUNTIME := cortex-a55
 TARGET_SUPPORTS_64_BIT_APPS := true
 
 # Bootloader / platform
-TARGET_BOOTLOADER_BOARD_NAME := mt6835
+# Bluetooth GD's HIDL backend arms a 500 ms fatal alarm before
+# IBluetoothHci::getService(). With libhidlbase built without
+# ENFORCE_VINTF_MANIFEST, getService() unconditionally sleeps 1 s, so the alarm
+# fires and aborts com.android.bluetooth. AOSP's alarm callback only treats the
+# board name "cutf" as non-fatal; keep ro.product.board=cutf so getService()
+# can return the stock MTK HIDL HAL. ro.hardware/ro.board.platform stay mt6835.
+TARGET_BOOTLOADER_BOARD_NAME := cutf
 TARGET_NO_BOOTLOADER := true
 TARGET_BOARD_PLATFORM := mt6835
 TARGET_BOARD_PLATFORM_GPU := mali-g57
