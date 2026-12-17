@@ -5,8 +5,10 @@
 #
 # Recovery-only policy: /sepolicy exists only in the vendor_boot vendor
 # ramdisk; normal Android boots use /vendor/etc/selinux/precompiled_sepolicy
-# (built by patch-vendor-policy.sh).  The addendum marks the recovery root adb
-# shell domains (adbd/su) permissive without weakening enforcing Android.
+# (built by patch-vendor-policy.sh).  Recovery is intentionally permissive:
+# the addendum marks every stock recovery domain type permissive, while the
+# vendor_boot cmdline carries no androidboot.selinux=permissive token so
+# Android boots enforcing under the vendor policy.
 #
 # Usage:
 #   device/omix/X2034/patch-recovery-policy.sh
