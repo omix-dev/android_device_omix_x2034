@@ -128,3 +128,12 @@ PRODUCT_BUILD_GENERIC_OTA_PACKAGE := true
 PRODUCT_PACKAGES += \
     x2034_vendor_blob_win_system_shared
 # ---------------------------------------------------------------------------
+
+# Declare the legacy HIDL fingerprint HAL to BiometricService/AuthService.
+# The stock Android 13 vendor ships android.hardware.biometrics.fingerprint@2.1
+# ("default"); AOSP only auto-configures biometrics for first_api_level 30, so
+# without config_biometric_sensors (ID0:Fingerprint:Strong = 0:2:15, identical
+# to the stock FrameworkResOverlay value) FingerprintService registers zero
+# sensors.  This source-built device overlay substitutes that single resource
+# into framework-res.apk; no vendor prebuilt overlay APK is re-added.
+PRODUCT_PACKAGE_OVERLAYS += device/omix/X2034/overlay

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Device framework resource overlay for OMIX X2034.
+
+    The stock Android 13 vendor provides the legacy HIDL fingerprint HAL
+    android.hardware.biometrics.fingerprint@2.1 (instance "default").
+    AuthService only auto-configures biometrics when first_api_level is 30
+    (Android R); this device is first_api_level 33, so the sensor must be
+    listed in config_biometric_sensors or FingerprintService registers no
+    sensors at all.
+
+    Value matches both the AOSP-documented example in
+    frameworks/base/core/res/res/values/config.xml (ID0:Fingerprint:Strong)
+    and the stock FrameworkResOverlay.apk config_biometric_sensors array.
+-->
+<resources>
+    <string-array name="config_biometric_sensors" translatable="false">
+        <item>0:2:15</item> <!-- ID0:Fingerprint:Strong -->
+    </string-array>
+</resources>
