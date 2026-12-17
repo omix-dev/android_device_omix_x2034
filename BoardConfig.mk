@@ -34,16 +34,18 @@ TARGET_BOARD_PLATFORM_GPU := mali-g57
 # INTERNAL_KERNEL_CMDLINE (used for vendor_boot's --vendor_cmdline) is derived
 # from BOARD_KERNEL_CMDLINE, so the stock MTK bootopt string must live here.
 # With boot header v4 the boot.img cmdline is ignored by the bootloader; the
-# kernel only sees vendor_boot's vendor_cmdline, so androidboot.selinux must be
-# part of this string.  The stock MTK vendor policy is Android 13 and cannot
-# fully satisfy the Android 16 recovery/system, so recovery runs permissive.
+# kernel only sees vendor_boot's vendor_cmdline.  SELinux enforces by default
+# when androidboot.selinux=permissive is absent; the stock MTK Android 13
+# vendor policy is compiled with the enforcing-fixes addendum
+# (vendor/omix/X2034/vendor_boot/vendor_selinux/enforcing_fixes.cil via
+# patch-vendor-policy.sh) so both Android and recovery run enforcing.
 #
 # printk.devkmsg=on keeps /dev/kmsg writable from userspace.  It is part of the
 # vendor_boot image that is known to boot on this device (see
 # x2034snap/20261214-bootlogo/NOTES.md) and is needed for the early-boot kernel
 # log capture used while debugging; without it the image also differs from
 # the proven one, which the flash gate (AGENT_RULES.md madde 2) rejects.
-BOARD_KERNEL_CMDLINE := bootopt=64S3,32N2,64N2 androidboot.selinux=permissive module_blacklist=mtk_fpsgo,fpsgo printk.devkmsg=on
+BOARD_KERNEL_CMDLINE := bootopt=64S3,32N2,64N2 module_blacklist=mtk_fpsgo,fpsgo printk.devkmsg=on
 BOARD_VENDOR_KERNEL_CMDLINE := $(BOARD_KERNEL_CMDLINE)
 BOARD_KERNEL_BASE := 0x40000000
 BOARD_KERNEL_PAGESIZE := 4096
@@ -63,8 +65,8 @@ BOARD_MKBOOTIMG_ARGS += --kernel_offset 0x00000000 \
     --ramdisk_offset $(BOARD_RAMDISK_OFFSET) \
     --tags_offset $(BOARD_TAGS_OFFSET) \
     --dtb_offset $(BOARD_DTB_OFFSET)
-# (androidboot.selinux=permissive androidboot.force_normal_boot=1 lives in BOARD_KERNEL_CMDLINE above so it
-#  reaches vendor_boot's vendor_cmdline, which the v4 bootloader honours.)
+# (the bootopt string lives in BOARD_KERNEL_CMDLINE above so it reaches
+#  vendor_boot's vendor_cmdline, which the v4 bootloader honours.)
 BOARD_MKBOOTIMG_INIT_ARGS += --header_version $(BOARD_INIT_BOOT_HEADER_VERSION)
 BOARD_KERNEL_IMAGE_NAME := Image.lz4
 # The kernel is NOT a checked-in blob.  device/omix/X2034/build-kernel.sh
