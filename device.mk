@@ -22,6 +22,12 @@ PRODUCT_SYSTEM_PROPERTIES += \
     ro.adb.secure=0 \
     persist.sys.usb.config=adb
 
+# Vendor security patch level.  The stock Android 13 /vendor/build.prop
+# carries 2025-05-05; the build system otherwise emits an empty
+# ro.vendor.build.security_patch, which makes the Trustonic KeyMint HAL
+# reject its version info in HAL_Configure() ("Failed to read version info").
+VENDOR_SECURITY_PATCH := 2025-05-05
+
 # Include the stock VNDK 33 snapshot for the Android 13 vendor
 PRODUCT_EXTRA_VNDK_VERSIONS := 33
 
