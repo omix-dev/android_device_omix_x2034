@@ -73,9 +73,16 @@ PRODUCT_COPY_FILES += \
 
 # MTK vendor ramdisk payload: kernel modules, first-stage fstab/fsck tools and
 # the stock recovery helpers that the firmware expects.  Staged from the stock
-# vendor_boot so the resulting image is byte-compatible with the vendor stack.
+# vendor_boot in vendor/omix/X2034/vendor_boot so the resulting image is
+# byte-compatible with the vendor stack.
 PRODUCT_COPY_FILES += \
-    $(call find-copy-subdir-files,*,device/omix/X2034/vendor_ramdisk,$(TARGET_COPY_OUT_VENDOR_RAMDISK))
+    $(call find-copy-subdir-files,*,vendor/omix/X2034/vendor_boot/vendor_ramdisk,$(TARGET_COPY_OUT_VENDOR_RAMDISK))
+# The vendor_* context files are shared with /vendor/etc/selinux; keep a single
+# source in the vendor tree instead of duplicating them inside vendor_ramdisk/.
+PRODUCT_COPY_FILES += \
+    vendor/omix/X2034/proprietary/vendor/etc/selinux/vendor_file_contexts:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/vendor_file_contexts \
+    vendor/omix/X2034/proprietary/vendor/etc/selinux/vendor_property_contexts:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/vendor_property_contexts \
+    vendor/omix/X2034/proprietary/vendor/etc/selinux/vendor_service_contexts:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/vendor_service_contexts
 
 # Recovery userspace tools.  AOSP only builds these when a product asks for
 # them; the stock MTK recovery payload ships all three, and recovery's init.rc

@@ -21,7 +21,7 @@ set -eo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 OUT="${OUT:-$ROOT/out/target/product/X2034}"
-SRC="$ROOT/device/omix/X2034/prebuilt/vendor_selinux"
+SRC="$ROOT/vendor/omix/X2034/vendor_boot/vendor_selinux"
 DEST="$OUT/vendor/etc/selinux"
 
 if [[ ! -d "$DEST" ]]; then
@@ -35,19 +35,16 @@ fi
 # vendor/omix/X2034/Android.mk during the build.  Do not copy it again here:
 # a second `cp` would overwrite the generated /vendor/build.prop and the
 # patched policy staged below.
+# The stock context files (vendor_file_contexts, vendor_property_contexts,
+# vendor_service_contexts, vendor_hwservice_contexts, vendor_seapp_contexts,
+# vendor_mac_permissions.xml, vndservice_contexts, selinux_denial_metadata,
+# plat_sepolicy_vers.txt) and the stock CIL/policy were already staged from
+# vendor/omix/X2034/proprietary/vendor/etc/selinux.  Only the Android 16
+# compatibility artifacts need to overwrite them here.
 echo "==> installing stock MTK vendor SELinux policy"
 for f in \
     vendor_sepolicy.cil \
-    vendor_file_contexts \
-    vendor_property_contexts \
-    vendor_service_contexts \
-    vendor_hwservice_contexts \
-    vendor_seapp_contexts \
-    vendor_mac_permissions.xml \
-    vndservice_contexts \
-    selinux_denial_metadata \
     plat_pub_versioned.cil \
-    plat_sepolicy_vers.txt \
     precompiled_sepolicy
 do
     cp -f "$SRC/$f" "$DEST/$f"

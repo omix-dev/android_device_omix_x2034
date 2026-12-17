@@ -93,14 +93,15 @@ ifeq ($(wildcard $(TARGET_PREBUILT_KERNEL_HEADERS)),)
 $(warning GKI kernel UAPI headers missing: $(TARGET_PREBUILT_KERNEL_HEADERS) -- run device/omix/X2034/build-kernel.sh if a module needs device_kernel_headers)
 endif
 BOARD_USES_GENERIC_KERNEL_IMAGE := true
-BOARD_PREBUILT_DTBOIMAGE := $(DEVICE_PATH)/prebuilt/dtbo.img
+BOARD_PREBUILT_DTBOIMAGE := vendor/omix/X2034/vendor_boot/dtbo.img
 # vendor_boot is built from source.  The MTK vendor ramdisk payload (kernel
-# modules, first-stage fstab/fsck tools and MTK recovery helpers) is staged in
-# device/omix/X2034/vendor_ramdisk and installed by device.mk, while the device
-# DTB is taken from the stock vendor_boot.  Recovery resources are merged into
-# the same vendor ramdisk (there is no recovery partition).
+# modules, first-stage fstab/fsck tools and MTK recovery helpers) lives in
+# vendor/omix/X2034/vendor_boot/vendor_ramdisk and is installed by device.mk,
+# while the device DTB is taken from the stock vendor_boot in the same vendor
+# tree.  Recovery resources are merged into the same vendor ramdisk (there is
+# no recovery partition).
 BOARD_INCLUDE_DTB_IN_BOOTIMG := true
-BOARD_PREBUILT_DTBIMAGE_DIR := $(DEVICE_PATH)/prebuilt/dtb
+BOARD_PREBUILT_DTBIMAGE_DIR := vendor/omix/X2034/vendor_boot/dtb
 BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT := true
 # Stock ramdisks (init_boot + vendor_boot) use legacy LZ4; match that.
 BOARD_RAMDISK_USE_LZ4 := true
@@ -118,7 +119,12 @@ BOARD_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy
 # built into vendor_boot via BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT, so
 # TARGET_NO_RECOVERY must NOT be set (it would disable the recovery build).
 BOARD_USES_RECOVERY_AS_BOOT :=
-TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/recovery.fstab
+# The stock recovery fstab is byte-identical to the first-stage fstab; use the
+# single copy in the vendor_boot payload.
+TARGET_RECOVERY_FSTAB := vendor/omix/X2034/vendor_boot/vendor_ramdisk/first_stage_ramdisk/fstab.mt6835
+# MTK recovery helper (stock vendor_boot /system/bin/mtk_plpath_utils) is kept
+# with the rest of the vendor_boot payload in the vendor tree.
+TARGET_RECOVERY_DEVICE_DIRS := vendor/omix/X2034/vendor_boot
 
 # The stock vendor ramdisk base already ships the MTK property/context files
 # and the recovery sepolicy.  Drop the recovery-root copies of the same paths
